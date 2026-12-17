@@ -158,7 +158,7 @@ const creatureOf = (c) => allCreatures.value.find((x) => x.id === c.refId)
           <strong v-else>{{ c.initiative ?? '—' }}</strong>
           <button v-if="isGm || (c.kind === 'agent' && sheetById[c.refId]?.uid === user.uid)" class="btn small" @click="rollInit(c)">🎲</button>
         </div>
-        <div class="pic" :style="c.imageUrl ? { backgroundImage: `url(${c.imageUrl})` } : {}"></div>
+        <div class="pic" :style="c.imageUrl ? { backgroundImage: `url(${$img(c.imageUrl)})` } : {}"></div>
         <div class="grow stack" style="gap:.25rem">
           <div class="row between">
             <div class="row" style="gap:.4rem">

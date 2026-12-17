@@ -161,7 +161,7 @@ function exportJson() {
   <div v-else class="sheet">
     <!-- Cabeçalho -->
     <section class="panel head">
-      <div class="portrait" :style="s.imageUrl ? { backgroundImage: `url(${s.imageUrl})` } : {}">{{ s.imageUrl ? '' : '◈' }}</div>
+      <div class="portrait" :style="s.imageUrl ? { backgroundImage: `url(${$img(s.imageUrl)})` } : {}">{{ s.imageUrl ? '' : '◈' }}</div>
       <div class="grow stack">
         <div class="row between">
           <input v-if="canEdit" v-model="s.name" class="name" aria-label="Nome do agente" />

@@ -35,7 +35,7 @@ async function save() {
   <div v-else class="grid two">
     <section class="panel stack">
       <div class="row">
-        <div class="avatar" :style="profile.photoURL ? { backgroundImage: `url(${profile.photoURL})` } : {}"></div>
+        <div class="avatar" :style="profile.photoURL ? { backgroundImage: `url(${$img(profile.photoURL)})` } : {}"></div>
         <div><h1>{{ profile.displayName }}</h1><p class="muted" style="white-space:pre-wrap">{{ profile.bio }}</p></div>
       </div>
       <template v-if="isMe">

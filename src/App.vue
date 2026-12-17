@@ -31,7 +31,7 @@ async function logout() {
       </nav>
       <div v-if="user" class="row">
         <router-link :to="`/perfil/${user.uid}`" class="row user">
-          <img v-if="user.photoURL" :src="user.photoURL" alt="" referrerpolicy="no-referrer" />
+          <img v-if="user.photoURL" :src="$img(user.photoURL)" alt="" referrerpolicy="no-referrer" />
           <span>{{ user.displayName }}</span>
         </router-link>
         <button class="btn small ghost" @click="logout">Sair</button>

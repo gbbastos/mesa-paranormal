@@ -169,11 +169,8 @@ export function createLocalBackend() {
     async removeMany(paths) {
       const all = readAll(); paths.forEach((p) => delete all[p]); writeAll(all); changed()
     },
-    async upload(blob) {
-      // No modo demonstração a imagem vira um data URL (já vem comprimida).
-      return await new Promise((res, rej) => {
-        const r = new FileReader(); r.onload = () => res(r.result); r.onerror = rej; r.readAsDataURL(blob)
-      })
+    async upload(dataUrl) {
+      return dataUrl // no modo demonstração a imagem fica no próprio documento
     },
   }
   return api

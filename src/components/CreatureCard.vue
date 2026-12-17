@@ -26,7 +26,7 @@ async function act(a) {
 <template>
   <div class="cc stack">
     <div class="row" style="align-items:flex-start">
-      <div v-if="d.imageUrl" class="pic" :style="{ backgroundImage: `url(${d.imageUrl})` }"></div>
+      <div v-if="d.imageUrl" class="pic" :style="{ backgroundImage: `url(${$img(d.imageUrl)})` }"></div>
       <div class="grow">
         <div class="row small" style="gap:.3rem">
           <span v-if="d.element" class="tag" :style="{ borderColor: ELEMENT_COLORS[d.element] }">{{ d.element }}</span>

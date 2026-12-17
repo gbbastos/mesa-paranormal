@@ -11,7 +11,7 @@
     "test:rules": "firebase emulators:exec --only firestore --project mesa-paranormal-test \"vitest run tests/rules\"",
     "deploy": "npm run build && firebase deploy",
     "dev:emu": "vite --mode emulator",
-    "emulators": "firebase emulators:start --project demo-mesa"
+    "emulators": "firebase emulators:start --only auth,firestore --project demo-mesa"
   },
   "dependencies": {
     "firebase": "^11.10.0",

@@ -113,3 +113,20 @@ describe('homebrew', () => {
     await assertFails(deleteDoc(doc(db('bob'), 'homebrew/h2')))
   })
 })
+
+describe('imagens', () => {
+  const img = 'data:image/webp;base64,UklGRhIAAABXRUJQVlA4TAYAAAAvAAAAAAfQ//73v/+BiOh/AAA='
+  it('logado cria a própria; qualquer um abre pelo id; ninguém lista', async () => {
+    const ref = await assertSucceeds(addDoc(collection(db('ana'), 'images'), { uid: 'ana', data: img }))
+    await assertSucceeds(getDoc(doc(db(null), `images/${ref.id}`)))
+    await assertFails(getDocs(collection(db('ana'), 'images')))
+    await assertFails(deleteDoc(doc(db('bob'), `images/${ref.id}`)))
+    await assertSucceeds(deleteDoc(doc(db('ana'), `images/${ref.id}`)))
+  })
+  it('recusa texto que não é imagem, imagem de outro e arquivo grande', async () => {
+    await assertFails(addDoc(collection(db('ana'), 'images'), { uid: 'ana', data: 'javascript:alert(1)' }))
+    await assertFails(addDoc(collection(db('ana'), 'images'), { uid: 'bob', data: img }))
+    await assertFails(addDoc(collection(db(null), 'images'), { uid: 'x', data: img }))
+    await assertFails(addDoc(collection(db('ana'), 'images'), { uid: 'ana', data: 'data:image/webp;base64,' + 'A'.repeat(820000) }))
+  })
+})

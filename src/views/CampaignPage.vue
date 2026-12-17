@@ -76,7 +76,7 @@ async function cleanLog() {
     <p class="muted">Você não participa desta campanha. Peça o link de convite ao mestre.</p>
   </div>
   <div v-else class="stack">
-    <section class="panel hero" :style="camp.imageUrl ? { backgroundImage: `linear-gradient(90deg, var(--panel) 35%, #1d192588), url(${camp.imageUrl})` } : {}">
+    <section class="panel hero" :style="camp.imageUrl ? { backgroundImage: `linear-gradient(90deg, var(--panel) 35%, #1d192588), url(${$img(camp.imageUrl)})` } : {}">
       <div class="row between">
         <div>
           <h1>{{ camp.name }}</h1>
@@ -99,7 +99,7 @@ async function cleanLog() {
           <p v-if="!sheets.length" class="muted small">Nenhum agente na campanha ainda.</p>
           <div class="agents">
             <div v-for="c in sheets" :key="c.id" class="agent">
-              <router-link :to="`/agente/${c.id}`" class="pic" :style="c.imageUrl ? { backgroundImage: `url(${c.imageUrl})` } : {}"></router-link>
+              <router-link :to="`/agente/${c.id}`" class="pic" :style="c.imageUrl ? { backgroundImage: `url(${$img(c.imageUrl)})` } : {}"></router-link>
               <div class="grow stack" style="gap:.25rem">
                 <div class="row between"><router-link :to="`/agente/${c.id}`"><strong>{{ c.name }}</strong></router-link>
                   <button v-if="isGm || c.uid === user.uid" class="btn small ghost" @click="removeAgent(c)">Tirar</button></div>

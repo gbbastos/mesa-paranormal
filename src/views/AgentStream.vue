@@ -25,7 +25,7 @@ onUnmounted(() => { document.body.style.background = prev })
   <div v-if="!loading && !s" class="ov err">Ficha não encontrada ou overlay desativado na ficha.</div>
   <div v-else-if="s" class="ov" :class="{ single: stat }">
     <div v-if="!stat" class="card">
-      <div class="pic" :style="s.imageUrl ? { backgroundImage: `url(${s.imageUrl})` } : {}"></div>
+      <div class="pic" :style="s.imageUrl ? { backgroundImage: `url(${$img(s.imageUrl)})` } : {}"></div>
       <div class="info">
         <div class="name">{{ s.name }}</div>
         <div class="sub">{{ CLASSES[s.className]?.label }} · NEX {{ s.nex }}%</div>

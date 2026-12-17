@@ -44,7 +44,7 @@ function exportJson(c) {
   <p v-else-if="!list.length" class="muted">Nenhum agente ainda. Crie um ou importe do site antigo em <router-link to="/importar">Importar</router-link>.</p>
   <div class="grid cards">
     <div v-for="c in list" :key="c.id" class="card">
-      <router-link :to="`/agente/${c.id}`" class="cover" :style="c.imageUrl ? { backgroundImage: `url(${c.imageUrl})` } : {}">{{ c.imageUrl ? '' : '◈' }}</router-link>
+      <router-link :to="`/agente/${c.id}`" class="cover" :style="c.imageUrl ? { backgroundImage: `url(${$img(c.imageUrl)})` } : {}">{{ c.imageUrl ? '' : '◈' }}</router-link>
       <div class="body">
         <h3><router-link :to="`/agente/${c.id}`" style="color:var(--text)">{{ c.name || 'Sem nome' }}</router-link></h3>
         <div class="small muted">{{ CLASSES[c.className]?.label || c.className }} · NEX {{ c.nex }}% · {{ c.origin || 'sem origem' }}</div>

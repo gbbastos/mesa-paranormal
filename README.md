@@ -29,33 +29,36 @@ npm run dev
 Abra http://localhost:5173. Sem o Firebase configurado o app roda em **modo demonstração**:
 os dados ficam só no seu navegador (bom para ver como é, não para jogar em grupo).
 
-## Colocar no ar para o grupo (grátis)
+## Colocar no ar para o grupo (grátis, sem cartão)
 
-O app usa o Firebase do Google (login, banco de dados em tempo real, imagens e hospedagem).
-Para um grupo de amigos, o plano gratuito sobra.
+O app usa o Firebase do Google no **plano Spark (gratuito)**: login, banco de dados em tempo
+real e hospedagem. As imagens ficam comprimidas dentro do próprio banco, então não é preciso
+o Storage nem cadastrar cartão. Se um dia passar do limite grátis, o Firebase não cobra: só
+bloqueia até o dia seguinte.
 
-1. Entre em https://console.firebase.google.com e clique em **Criar projeto** (pode desligar o Analytics).
-2. **Authentication** → Começar → em *Método de login* ative **Google**.
-3. **Firestore Database** → Criar banco de dados → modo de produção → região `southamerica-east1` (São Paulo).
-4. **Storage** → Começar (para imagens). *Observação: o Google passou a pedir o plano Blaze
-   (pago por uso, com cota grátis) para usar o Storage em projetos novos. Se não quiser ativar,
-   pule este passo: tudo funciona, só o envio de imagens não. Dá para colar links de imagens.*
-5. Engrenagem → **Configurações do projeto** → *Seus apps* → ícone **Web** (`</>`) → registre o app.
-   Copie os valores de `firebaseConfig`.
-6. Na pasta do projeto, copie `.env.example` para `.env` e preencha com esses valores.
-7. Publique:
+1. Entre em https://console.firebase.google.com e clique em **Criar projeto**
+   (pode desligar o Google Analytics). O projeto já nasce no plano Spark.
+2. **Criação → Authentication** → Vamos começar → em *Método de login* ative **Google**
+   (escolha um e-mail de suporte e salve).
+3. **Criação → Firestore Database** → Criar banco de dados → local `southamerica-east1`
+   (São Paulo) → **Iniciar no modo de produção**.
+4. Engrenagem ⚙ → **Configurações do projeto** → em *Seus apps*, clique no ícone **Web** (`</>`),
+   dê um apelido e registre (não precisa marcar Hosting aqui). Copie os valores de `firebaseConfig`.
+5. Na pasta do projeto, copie `.env.example` para `.env` e preencha com esses valores.
+6. Publique (precisa do [Node.js](https://nodejs.org) instalado):
    ```bash
    npm install
    npx firebase login
-   npx firebase use --add        # escolha o projeto criado
-   npm run deploy                # gera o site e envia site + regras de segurança
+   npx firebase use --add        # escolha o projeto criado; apelido: default
+   npm run deploy                # gera o site e envia o site + as regras de segurança
    ```
-   Se pulou o Storage, use `npm run build && npx firebase deploy --only hosting,firestore`.
-8. Abra o endereço que aparece no final (`https://SEU-PROJETO.web.app`), entre com o Google,
+7. Abra o endereço que aparece no final (`https://SEU-PROJETO.web.app`), entre com o Google,
    crie a campanha e mande o link de convite para o grupo.
 
 Se o login reclamar de domínio não autorizado: **Authentication → Configurações →
 Domínios autorizados** e adicione o domínio do site.
+
+Para atualizar o site depois de uma mudança no código, rode `npm run deploy` de novo.
 
 ## Funcionalidades
 
@@ -79,21 +82,22 @@ não foram incluídos.
 ## Como funciona por trás
 
 - **Front-end:** Vue 3 + Vite, sem servidor próprio.
-- **Firebase:** login com Google, Firestore com atualização em tempo real (`onSnapshot`) e Storage
-  para imagens (comprimidas no navegador antes do envio).
+- **Firebase (plano gratuito):** login com Google e Firestore com atualização em tempo real
+  (`onSnapshot`). Imagens são comprimidas no navegador (WebP, até ~700 KB; retratos 512 px,
+  mapas 1600 px) e guardadas na coleção `images`, sem precisar do Storage.
 - **Segurança no servidor:** [`firestore.rules`](firestore.rules) define quem lê e escreve o quê
   (só membros veem a campanha, entrar exige o código do convite, anotações do mestre são privadas,
   jogador só move os próprios tokens etc.). Isso vale mesmo para quem tentar burlar pelo console.
 - **Gravação parcial:** a ficha grava só os campos alterados, então mestre e jogador podem mexer
   na mesma ficha ao mesmo tempo sem um apagar o outro.
 - Estrutura: `characters`, `campaigns` (com `log`, `combats`, `board`, `tokens`, `private`),
-  `homebrew`, `users`.
+  `homebrew`, `images`, `users`.
 
 ## Desenvolvimento
 
 ```bash
 npm test             # regras do jogo, dados, importação
 npm run test:rules   # regras de segurança no emulador do Firebase (precisa de Java)
-npm run emulators    # emuladores locais (login, banco, imagens)
+npm run emulators    # emuladores locais (login e banco)
 npm run dev:emu      # app ligado aos emuladores; o login pede só um nome
 ```

@@ -86,6 +86,17 @@ service cloud.firestore {
       }
     }
 
+    // Imagens (retratos, tokens, mapas) guardadas como texto comprimido.
+    // Qualquer um com o id abre (o overlay de live precisa); ninguém lista.
+    match /images/{id} {
+      allow get: if true;
+      allow create: if signedIn() && request.resource.data.uid == me()
+        && request.resource.data.data is string
+        && request.resource.data.data.size() < 800000
+        && request.resource.data.data.matches('data:image/(webp|png|jpeg);base64,.*');
+      allow delete: if signedIn() && resource.data.uid == me();
+    }
+
     match /homebrew/{id} {
       allow read: if resource.data.public == true || (signedIn() && resource.data.uid == me());
       allow create: if signedIn() && request.resource.data.uid == me();

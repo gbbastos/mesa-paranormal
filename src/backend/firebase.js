@@ -1,4 +1,4 @@
-// Backend real: Firebase (Auth com Google, Firestore e Storage).
+// Backend real: Firebase (Auth com Google e Firestore).
 import { initializeApp } from 'firebase/app'
 import {
   getAuth, GoogleAuthProvider, onAuthStateChanged, signInWithPopup, signOut as fbSignOut,
@@ -9,19 +9,16 @@ import {
   onSnapshot, query, where, orderBy, limit as fbLimit, serverTimestamp, writeBatch, arrayUnion, arrayRemove, deleteField,
   connectFirestoreEmulator,
 } from 'firebase/firestore'
-import { getStorage, ref as sref, uploadBytes, getDownloadURL, connectStorageEmulator } from 'firebase/storage'
 
 export function createFirebaseBackend(config, { emulators = false } = {}) {
   const app = initializeApp(config)
   const auth = getAuth(app)
   const db = getFirestore(app)
-  const storage = getStorage(app)
   if (emulators) {
     // Desenvolvimento/testes: usa os emuladores locais do Firebase.
     const host = location.hostname
     connectAuthEmulator(auth, `http://${host}:9099`, { disableWarnings: true })
     connectFirestoreEmulator(db, host, 8080)
-    connectStorageEmulator(storage, host, 9199)
   }
 
   const toObj = (snap) => (snap.exists() ? { id: snap.id, ...snap.data() } : null)
@@ -98,12 +95,10 @@ export function createFirebaseBackend(config, { emulators = false } = {}) {
         await b.commit()
       }
     },
-    async upload(blob, folder = 'images') {
-      const uid = auth.currentUser?.uid || 'anon'
-      const name = `${folder}/${uid}/${crypto.randomUUID()}.webp`
-      const r = sref(storage, name)
-      await uploadBytes(r, blob, { contentType: blob.type || 'image/webp' })
-      return getDownloadURL(r)
+    // Imagens ficam no próprio Firestore (funciona no plano gratuito, sem Storage).
+    async upload(dataUrl) {
+      const r = await addDoc(collection(db, 'images'), { uid: auth.currentUser?.uid, data: dataUrl, createdAt: serverTimestamp() })
+      return 'img:' + r.id
     },
   }
 }

@@ -125,7 +125,7 @@ async function deleteScene() {
 async function setBackground(e) {
   const f = e.target.files?.[0]
   if (!f) return
-  try { await updScene({ backgroundUrl: await uploadImage(f, { maxSize: 2400 }) }) } catch (err) { toastError(err) } finally { e.target.value = '' }
+  try { await updScene({ backgroundUrl: await uploadImage(f, { maxSize: 1600 }) }) } catch (err) { toastError(err) } finally { e.target.value = '' }
 }
 
 // --- Tokens
@@ -176,7 +176,7 @@ const tokenHp = (t) => {
   <p v-if="loading" class="muted" style="padding:1rem">Carregando…</p>
   <p v-else-if="!isMember" class="error" style="padding:1rem">Você não participa desta campanha.</p>
   <div v-else class="vtt">
-    <header class="bar row between">
+    <header class="topbar row between">
       <div class="row">
         <router-link class="btn small" :to="`/campanha/${id}`">← {{ camp.name }}</router-link>
         <template v-if="isGm">
@@ -203,14 +203,14 @@ const tokenHp = (t) => {
         <div v-else class="stage" :style="{
           width: cols * CELL + 'px', height: rows * CELL + 'px',
           transform: `translate(${view.x}px, ${view.y}px) scale(${view.zoom})`,
-          backgroundImage: scene.backgroundUrl ? `url(${scene.backgroundUrl})` : 'none',
+          backgroundImage: scene.backgroundUrl ? `url(${$img(scene.backgroundUrl)})` : 'none',
         }">
           <div v-if="scene.grid !== false" class="grid-overlay" :style="{ backgroundSize: `${CELL}px ${CELL}px` }"></div>
           <div v-for="t in visibleTokens" :key="t.id" class="token"
             :class="{ sel: selected === t.id, hidden: t.hidden, movable: canMove(t) }"
             :style="{ left: pos(t).x * CELL + 'px', top: pos(t).y * CELL + 'px', width: (t.size || 1) * CELL + 'px', height: (t.size || 1) * CELL + 'px', '--c': t.color || '#b98cff' }"
             :title="t.name" @pointerdown="startToken($event, t)">
-            <div class="img" :style="t.imageUrl ? { backgroundImage: `url(${t.imageUrl})` } : {}">{{ t.imageUrl ? '' : (t.name || '?').slice(0, 2) }}</div>
+            <div class="img" :style="t.imageUrl ? { backgroundImage: `url(${$img(t.imageUrl)})` } : {}">{{ t.imageUrl ? '' : (t.name || '?').slice(0, 2) }}</div>
             <div v-if="tokenHp(t) != null" class="hp"><div :style="{ width: tokenHp(t) + '%' }"></div></div>
             <div class="label">{{ t.name }}</div>
           </div>
@@ -277,7 +277,7 @@ const tokenHp = (t) => {
 
 <style scoped>
 .vtt { position: fixed; inset: 0; display: flex; flex-direction: column; }
-.bar { padding: .4rem .7rem; border-bottom: 1px solid var(--line); background: var(--bg2); }
+.topbar { padding: .4rem .7rem; border-bottom: 1px solid var(--line); background: var(--bg2); }
 .body { flex: 1; display: flex; min-height: 0; }
 .viewport { flex: 1; position: relative; overflow: hidden; background: #08070b; cursor: grab; touch-action: none; }
 .viewport.grabbing { cursor: grabbing; }

@@ -37,7 +37,7 @@ const open = ref(null)
   <p v-if="!all.length" class="muted">Nenhuma ameaça encontrada.</p>
   <div class="grid cards">
     <button v-for="c in all" :key="c.id" class="card" style="text-align:left;cursor:pointer;font:inherit" @click="open = c">
-      <div class="cover" :style="c.data?.imageUrl ? { backgroundImage: `url(${c.data.imageUrl})` } : {}">{{ c.data?.imageUrl ? '' : '☠' }}</div>
+      <div class="cover" :style="c.data?.imageUrl ? { backgroundImage: `url(${$img(c.data.imageUrl)})` } : {}">{{ c.data?.imageUrl ? '' : '☠' }}</div>
       <div class="body">
         <h3>{{ c.name }}</h3>
         <div class="small muted"><span :style="{ color: ELEMENT_COLORS[c.data?.element] }">{{ c.data?.element || 'Sem elemento' }}</span> · VD {{ c.data?.vd ?? '?' }} · PV {{ c.data?.pv ?? '?' }}</div>
