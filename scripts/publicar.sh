@@ -8,12 +8,12 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-PROJECT="${1:-$(node -p "require('./.firebaserc').projects.default")}"
+PROJECT="${1:-$(node -e "process.stdout.write(JSON.parse(require('fs').readFileSync('.firebaserc','utf8')).projects.default)")}"
 REGION="southamerica-east1"
 say() { printf '\n\033[1;35m==> %s\033[0m\n' "$*"; }
 fb() { npx --no-install firebase "$@" --project "$PROJECT"; }
 # Lê o campo "result" da saída --json do Firebase.
-json() { node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{const r=JSON.parse(s.slice(s.indexOf("{"))).result;const f=new Function("r","return "+process.argv[1]);const v=f(r);process.stdout.write(v==null?"":String(v))})' "$1"; }
+json() { node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{let v;try{const r=JSON.parse(s.slice(s.indexOf("{"))).result;v=new Function("r","return "+process.argv[1])(r)}catch{v=""}process.stdout.write(v==null?"":String(v))})' "$1"; }
 
 say "Projeto: $PROJECT"
 
