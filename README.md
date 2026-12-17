@@ -31,6 +31,20 @@ os dados ficam só no seu navegador (bom para ver como é, não para jogar em gr
 
 ## Colocar no ar para o grupo (grátis, sem cartão)
 
+### Jeito mais fácil: pelo Cloud Shell (no navegador)
+
+1. Crie o projeto no [console do Firebase](https://console.firebase.google.com).
+2. **Authentication** → Vamos começar → *Método de login* → **Google** → Ativar → Salvar.
+3. Abra o [Cloud Shell](https://shell.cloud.google.com) (ícone de terminal no topo do console do Google Cloud) e rode:
+   ```bash
+   git clone https://github.com/gbbastos/mesa-paranormal && cd mesa-paranormal && bash scripts/publicar.sh
+   ```
+   O script cria o app Web e o banco de dados (se faltarem), baixa a configuração, gera o site e
+   publica junto com as regras de segurança. No fim ele mostra o endereço do site.
+   Para publicar uma atualização depois: `cd mesa-paranormal && git pull && bash scripts/publicar.sh`.
+
+### Jeito manual
+
 O app usa o Firebase do Google no **plano Spark (gratuito)**: login, banco de dados em tempo
 real e hospedagem. As imagens ficam comprimidas dentro do próprio banco, então não é preciso
 o Storage nem cadastrar cartão. Se um dia passar do limite grátis, o Firebase não cobra: só
