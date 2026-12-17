@@ -60,7 +60,7 @@ async function copyToMe() {
   <p v-else-if="notFound" class="error">Homebrew não encontrado ou privado.</p>
   <div v-else class="stack">
     <div class="row between">
-      <h1>{{ id ? (canEdit ? 'Editar' : '') : 'Novo' }} {{ HB_TYPES[hb.type].one.toLowerCase() }}</h1>
+      <h1>{{ !id ? HB_TYPES[hb.type].novo : canEdit ? `Editar: ${hb.name}` : hb.name }}</h1>
       <button v-if="!canEdit" class="btn primary" @click="copyToMe">Copiar para mim</button>
     </div>
     <p v-if="owner && !canEdit" class="muted">Criado por {{ owner.name }}.</p>

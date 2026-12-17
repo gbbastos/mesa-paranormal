@@ -12,7 +12,10 @@ const config = {
 }
 
 // Com as variáveis do Firebase preenchidas usa o Firebase; senão, modo demonstração.
-export const backend = config.apiKey && config.projectId ? createFirebaseBackend(config) : createLocalBackend()
+export const backend = config.apiKey && config.projectId
+  ? createFirebaseBackend(config, { emulators: env.VITE_USE_EMULATORS === 'true' })
+  : createLocalBackend()
+export const usingEmulators = env.VITE_USE_EMULATORS === 'true'
 
 // Converte Timestamp do Firestore, número ou texto ISO em milissegundos.
 export function toMillis(v) {

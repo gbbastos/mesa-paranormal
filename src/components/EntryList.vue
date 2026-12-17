@@ -49,7 +49,7 @@ function move(i, d) {
     <p v-if="!modelValue.length" class="muted small">{{ empty }}</p>
     <div v-for="(item, i) in modelValue" :key="item.id || i" class="entry">
       <div class="head row between">
-        <button class="title" @click="toggle(item.id)">
+        <button type="button" class="title" @click="toggle(item.id)">
           <span class="caret">{{ open.has(item.id) ? '▾' : '▸' }}</span>
           <strong>{{ item[titleKey] || 'Sem nome' }}</strong>
           <span v-if="summary" class="small muted">{{ summary(item) }}</span>
@@ -57,9 +57,9 @@ function move(i, d) {
         <div class="row" style="gap:.25rem">
           <slot name="actions" :item="item" :index="i" />
           <template v-if="editable">
-            <button class="btn small icon" title="Subir" @click="move(i, -1)">↑</button>
-            <button class="btn small icon" title="Descer" @click="move(i, 1)">↓</button>
-            <button class="btn small icon danger" title="Remover" @click="remove(i)">✕</button>
+            <button type="button" class="btn small icon" title="Subir" @click="move(i, -1)">↑</button>
+            <button type="button" class="btn small icon" title="Descer" @click="move(i, 1)">↓</button>
+            <button type="button" class="btn small icon danger" title="Remover" @click="remove(i)">✕</button>
           </template>
         </div>
       </div>
@@ -80,7 +80,7 @@ function move(i, d) {
       </div>
     </div>
     <div v-if="editable" class="row" style="margin-top:.5rem">
-      <button class="btn small" @click="add">{{ addLabel }}</button>
+      <button type="button" class="btn small" @click="add">{{ addLabel }}</button>
       <slot name="footer" />
     </div>
   </div>

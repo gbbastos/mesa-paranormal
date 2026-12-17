@@ -1,10 +1,10 @@
 import { ELEMENTS, ITEM_CATEGORIES, DAMAGE_TYPES } from '../game/rules.js'
 
 export const HB_TYPES = {
-  ritual: { label: 'Rituais', one: 'Ritual' },
-  item: { label: 'Itens', one: 'Item' },
-  ability: { label: 'Habilidades e poderes', one: 'Habilidade' },
-  creature: { label: 'Ameaças', one: 'Ameaça' },
+  ritual: { label: 'Rituais', one: 'Ritual', novo: 'Novo ritual' },
+  item: { label: 'Itens', one: 'Item', novo: 'Novo item' },
+  ability: { label: 'Habilidades e poderes', one: 'Habilidade', novo: 'Nova habilidade' },
+  creature: { label: 'Ameaças', one: 'Ameaça', novo: 'Nova ameaça' },
 }
 
 export const HB_FIELDS = {

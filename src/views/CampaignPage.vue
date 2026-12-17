@@ -38,6 +38,8 @@ async function removeAgent(c) {
 async function removeMember(uid) {
   if (!confirm(`Remover ${camp.value.memberNames?.[uid] || 'este jogador'} da campanha?`)) return
   try {
+    // Os agentes do jogador saem da campanha junto.
+    for (const c of chars.data.value.filter((x) => x.uid === uid)) await backend.update(`characters/${c.id}`, { campaignId: null })
     await backend.update(`campaigns/${id}`, { members: backend.arrayRemove(uid), [`memberNames.${uid}`]: backend.deleteField() })
   } catch (e) { toastError(e) }
 }

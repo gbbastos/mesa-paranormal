@@ -24,7 +24,7 @@ async function pick(e) {
           <input type="file" accept="image/*" hidden :disabled="busy" @change="pick" />
         </label>
         <input :value="modelValue?.startsWith('data:') ? '' : modelValue" placeholder="…ou cole um link de imagem" @change="emit('update:modelValue', $event.target.value.trim())" />
-        <button v-if="modelValue" class="btn small ghost" style="width:max-content" @click="emit('update:modelValue', '')">Remover imagem</button>
+        <button v-if="modelValue" type="button" class="btn small ghost" style="width:max-content" @click="emit('update:modelValue', '')">Remover imagem</button>
       </div>
     </div>
   </div>

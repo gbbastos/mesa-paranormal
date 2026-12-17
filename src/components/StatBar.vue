@@ -16,12 +16,12 @@ function set(v) {
   <div class="statbar">
     <div class="row between small"><strong>{{ label }}</strong>
       <span v-if="editable" class="row" style="gap:.25rem">
-        <button class="btn small icon" title="-5" @click="set(current - 5)">−5</button>
-        <button class="btn small icon" title="-1" @click="set(current - 1)">−</button>
+        <button type="button" class="btn small icon" title="-5" @click="set(current - 5)">−5</button>
+        <button type="button" class="btn small icon" title="-1" @click="set(current - 1)">−</button>
         <input class="cur" type="number" :value="current" @change="set($event.target.value)" :aria-label="label + ' atual'" />
         <span class="muted">/ {{ max }}</span>
-        <button class="btn small icon" title="+1" @click="set(current + 1)">+</button>
-        <button class="btn small icon" title="+5" @click="set(current + 5)">+5</button>
+        <button type="button" class="btn small icon" title="+1" @click="set(current + 1)">+</button>
+        <button type="button" class="btn small icon" title="+5" @click="set(current + 5)">+5</button>
       </span>
       <span v-else>{{ current }} / {{ max }}</span>
     </div>

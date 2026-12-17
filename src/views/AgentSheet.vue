@@ -253,7 +253,7 @@ function exportJson() {
       <section class="panel main">
         <nav class="tabs"><button v-for="[k, l] in tabs" :key="k" :class="{ active: tab === k }" @click="tab = k">{{ l }}</button></nav>
 
-        <div v-if="tab === 'pericias'">
+        <div v-if="tab === 'pericias'" class="table-wrap">
           <table>
             <thead><tr><th>Perícia</th><th>Atr.</th><th>Treino</th><th>Outros</th><th>Total</th><th></th></tr></thead>
             <tbody>
@@ -382,7 +382,9 @@ function exportJson() {
 .name { font-size: 1.5rem; font-weight: 700; background: transparent; border-color: transparent; padding-left: 0; max-width: 480px; }
 .name:hover { border-color: var(--line); }
 fieldset { border: 0; padding: 0; margin: 0; min-width: 0; }
-.layout { display: grid; grid-template-columns: 330px 1fr; gap: 1rem; margin-top: 1rem; align-items: start; }
+.layout { display: grid; grid-template-columns: 330px minmax(0, 1fr); gap: 1rem; margin-top: 1rem; align-items: start; }
+.main, aside { min-width: 0; }
+.table-wrap { overflow-x: auto; }
 .attrs { display: flex; justify-content: space-between; gap: .3rem; }
 .attr { display: flex; flex-direction: column; align-items: center; gap: .15rem; }
 .attr-roll { width: 52px; height: 52px; border-radius: 50%; border: 2px solid var(--accent2); background: var(--bg2); color: var(--text); font-size: 1.4rem; font-weight: 700; cursor: pointer; }
@@ -396,7 +398,8 @@ td select, td input { padding: .15rem .3rem; }
 .dot { width: 10px; height: 10px; border-radius: 50%; display: inline-block; }
 .hb { padding: .4rem 0; border-bottom: 1px solid var(--line); }
 @media (max-width: 900px) {
-  .layout { grid-template-columns: 1fr; }
+  .layout { grid-template-columns: minmax(0, 1fr); }
+  .table-wrap td:nth-child(2), .table-wrap th:nth-child(2) { display: none; }
   .head { flex-direction: column; }
 }
 </style>

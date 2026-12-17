@@ -1,0 +1,96 @@
+rules_version = '2';
+
+// Regras de segurança: o servidor do Firebase aplica isto em toda leitura e escrita,
+// então ninguém consegue burlar pelo console do navegador.
+service cloud.firestore {
+  match /databases/{db}/documents {
+    function signedIn() { return request.auth != null; }
+    function me() { return request.auth.uid; }
+    function camp(cid) { return get(/databases/$(db)/documents/campaigns/$(cid)).data; }
+    function isMemberOf(cid) { return signedIn() && cid is string && me() in camp(cid).members; }
+    function isGmOf(cid) { return signedIn() && cid is string && camp(cid).gmUid == me(); }
+    function changed() { return request.resource.data.diff(resource.data).affectedKeys(); }
+
+    match /users/{uid} {
+      allow read: if signedIn();
+      allow create, update: if signedIn() && me() == uid;
+    }
+
+    match /characters/{id} {
+      // Um documento avulso pode ser lido pelo link do overlay de live (shareStream).
+      allow get: if (signedIn() && resource.data.uid == me())
+        || resource.data.get('shareStream', false) == true
+        || isMemberOf(resource.data.get('campaignId', null));
+      // Listas: só as suas fichas ou as da sua campanha.
+      allow list: if (signedIn() && resource.data.uid == me())
+        || isMemberOf(resource.data.get('campaignId', null));
+      allow create: if signedIn() && request.resource.data.uid == me()
+        && (request.resource.data.get('campaignId', null) == null || isMemberOf(request.resource.data.campaignId));
+      allow update: if signedIn() && (
+        // Dono: pode tudo, desde que só entre em campanhas das quais participa.
+        (resource.data.uid == me() && request.resource.data.uid == me()
+          && (request.resource.data.get('campaignId', null) == null
+              || request.resource.data.get('campaignId', null) == resource.data.get('campaignId', null)
+              || isMemberOf(request.resource.data.campaignId)))
+        // Mestre: edita se o jogador permitiu; sempre pode tirar a ficha da campanha.
+        || (isGmOf(resource.data.get('campaignId', null))
+          && request.resource.data.uid == resource.data.uid
+          && (resource.data.get('gmCanEdit', true) != false || changed().hasOnly(['campaignId']))
+          && (request.resource.data.get('campaignId', null) == resource.data.campaignId || request.resource.data.get('campaignId', null) == null))
+      );
+      allow delete: if signedIn() && resource.data.uid == me();
+    }
+
+    match /campaigns/{cid} {
+      allow read: if signedIn() && me() in resource.data.members;
+      allow create: if signedIn() && request.resource.data.gmUid == me() && request.resource.data.members == [me()];
+      allow delete: if signedIn() && resource.data.gmUid == me();
+      allow update: if signedIn() && (
+        // Mestre
+        (resource.data.gmUid == me() && request.resource.data.gmUid == me() && me() in request.resource.data.members)
+        // Entrar pelo convite: grava joinCode = "<código>:<seu uid>"
+        || (!(me() in resource.data.members)
+          && changed().hasOnly(['members', 'memberNames', 'joinCode'])
+          && request.resource.data.joinCode == resource.data.inviteCode + ':' + me()
+          && request.resource.data.members.toSet() == resource.data.members.toSet().union([me()].toSet())
+          && request.resource.data.memberNames.diff(resource.data.memberNames).affectedKeys().hasOnly([me()]))
+        // Sair da campanha
+        || (me() in resource.data.members && me() != resource.data.gmUid
+          && changed().hasOnly(['members', 'memberNames'])
+          && request.resource.data.members.toSet() == resource.data.members.toSet().difference([me()].toSet()))
+        // Atualizar o próprio nome
+        || (me() in resource.data.members && changed().hasOnly(['memberNames'])
+          && request.resource.data.memberNames.diff(resource.data.memberNames).affectedKeys().hasOnly([me()]))
+      );
+
+      match /log/{m} {
+        allow read: if isMemberOf(cid);
+        allow create: if isMemberOf(cid) && request.resource.data.uid == me();
+        allow delete: if isGmOf(cid) || (isMemberOf(cid) && resource.data.uid == me());
+      }
+      match /combats/{x} {
+        allow read, update: if isMemberOf(cid);
+        allow create, delete: if isGmOf(cid);
+      }
+      match /board/{x} {
+        allow read: if isMemberOf(cid);
+        allow write: if isGmOf(cid);
+      }
+      match /tokens/{x} {
+        allow read: if isMemberOf(cid);
+        allow create: if isMemberOf(cid) && (isGmOf(cid) || request.resource.data.ownerUid == me());
+        allow update, delete: if isGmOf(cid) || (isMemberOf(cid) && resource.data.ownerUid == me());
+      }
+      match /private/{x} {
+        allow read, write: if isGmOf(cid);
+      }
+    }
+
+    match /homebrew/{id} {
+      allow read: if resource.data.public == true || (signedIn() && resource.data.uid == me());
+      allow create: if signedIn() && request.resource.data.uid == me();
+      allow update: if signedIn() && resource.data.uid == me() && request.resource.data.uid == me();
+      allow delete: if signedIn() && resource.data.uid == me();
+    }
+  }
+}

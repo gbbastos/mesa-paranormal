@@ -276,7 +276,7 @@ const tokenHp = (t) => {
 </template>
 
 <style scoped>
-.vtt { height: 100vh; display: flex; flex-direction: column; }
+.vtt { position: fixed; inset: 0; display: flex; flex-direction: column; }
 .bar { padding: .4rem .7rem; border-bottom: 1px solid var(--line); background: var(--bg2); }
 .body { flex: 1; display: flex; min-height: 0; }
 .viewport { flex: 1; position: relative; overflow: hidden; background: #08070b; cursor: grab; touch-action: none; }

@@ -2,18 +2,27 @@
 import { initializeApp } from 'firebase/app'
 import {
   getAuth, GoogleAuthProvider, onAuthStateChanged, signInWithPopup, signOut as fbSignOut,
+  connectAuthEmulator, signInWithCredential, updateProfile,
 } from 'firebase/auth'
 import {
   getFirestore, doc, collection, getDoc as fbGetDoc, getDocs, setDoc, updateDoc, deleteDoc, addDoc,
   onSnapshot, query, where, orderBy, limit as fbLimit, serverTimestamp, writeBatch, arrayUnion, arrayRemove, deleteField,
+  connectFirestoreEmulator,
 } from 'firebase/firestore'
-import { getStorage, ref as sref, uploadBytes, getDownloadURL } from 'firebase/storage'
+import { getStorage, ref as sref, uploadBytes, getDownloadURL, connectStorageEmulator } from 'firebase/storage'
 
-export function createFirebaseBackend(config) {
+export function createFirebaseBackend(config, { emulators = false } = {}) {
   const app = initializeApp(config)
   const auth = getAuth(app)
   const db = getFirestore(app)
   const storage = getStorage(app)
+  if (emulators) {
+    // Desenvolvimento/testes: usa os emuladores locais do Firebase.
+    const host = location.hostname
+    connectAuthEmulator(auth, `http://${host}:9099`, { disableWarnings: true })
+    connectFirestoreEmulator(db, host, 8080)
+    connectStorageEmulator(storage, host, 9199)
+  }
 
   const toObj = (snap) => (snap.exists() ? { id: snap.id, ...snap.data() } : null)
 
@@ -48,7 +57,14 @@ export function createFirebaseBackend(config) {
       return onAuthStateChanged(auth, (u) =>
         cb(u ? { uid: u.uid, displayName: u.displayName || 'Agente', photoURL: u.photoURL || '', email: u.email || '' } : null))
     },
-    async signIn() {
+    async signIn(name) {
+      if (emulators && name) {
+        // O emulador aceita uma conta Google "falsa" para testes.
+        const sub = 'emu-' + name.toLowerCase().replace(/[^a-z0-9]+/g, '-')
+        const cred = await signInWithCredential(auth, GoogleAuthProvider.credential(JSON.stringify({ sub, email: `${sub}@example.com`, email_verified: true, name })))
+        if (!cred.user.displayName) await updateProfile(cred.user, { displayName: name })
+        return
+      }
       await signInWithPopup(auth, new GoogleAuthProvider())
     },
     signOut: () => fbSignOut(auth),

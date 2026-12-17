@@ -31,7 +31,7 @@ async function remove(h) {
 <template>
   <div class="row between">
     <h1>Homebrew</h1>
-    <router-link class="btn primary" :to="`/homebrew/novo/${type}`">+ Novo: {{ HB_TYPES[type].one }}</router-link>
+    <router-link class="btn primary" :to="`/homebrew/novo/${type}`">+ {{ HB_TYPES[type].novo }}</router-link>
   </div>
   <nav class="tabs">
     <button v-for="(t, k) in HB_TYPES" :key="k" :class="{ active: type === k }" @click="type = k">{{ t.label }}</button>

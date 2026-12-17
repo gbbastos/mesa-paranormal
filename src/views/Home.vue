@@ -3,7 +3,7 @@ import { ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useAuth } from '../composables/useAuth.js'
 import { useList } from '../composables/useLive.js'
-import { backend } from '../backend/index.js'
+import { backend, usingEmulators } from '../backend/index.js'
 import { toastError } from '../composables/useToast.js'
 
 const route = useRoute()
@@ -16,7 +16,7 @@ watch(user, (u) => { if (u && route.query.next) router.replace(String(route.quer
 
 async function login() {
   busy.value = true
-  try { await signIn(backend.mode === 'local' ? (name.value.trim() || 'Agente') : undefined) } catch (e) { toastError(e) } finally { busy.value = false }
+  try { await signIn(backend.mode === 'local' || usingEmulators ? (name.value.trim() || 'Agente') : undefined) } catch (e) { toastError(e) } finally { busy.value = false }
 }
 
 const agents = useList(() => (user.value ? { col: 'characters', where: [['uid', '==', user.value.uid]] } : null))
@@ -29,8 +29,8 @@ const campaigns = useList(() => (user.value ? { col: 'campaigns', where: [['memb
     <h1>Mesa Paranormal</h1>
     <p class="muted">Fichas de agentes, campanhas, rolagens em tempo real, escudo do mestre, combates, mesa virtual e homebrew para jogar Ordem Paranormal com o seu grupo.</p>
     <div class="panel login">
-      <template v-if="backend.mode === 'local'">
-        <label for="nm">Seu nome (modo demonstração)</label>
+      <template v-if="backend.mode === 'local' || usingEmulators">
+        <label for="nm">Seu nome ({{ usingEmulators ? 'emulador' : 'modo demonstração' }})</label>
         <form class="row" style="flex-wrap:nowrap" @submit.prevent="login">
           <input id="nm" v-model="name" placeholder="Ex.: Arthur" autofocus />
           <button class="btn primary" :disabled="busy">Entrar</button>
