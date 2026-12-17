@@ -12,6 +12,16 @@ function writeAll(all) {
   localStorage.setItem(DB_KEY, JSON.stringify(all))
 }
 const clone = (v) => (v === undefined ? undefined : JSON.parse(JSON.stringify(v)))
+const OP = '__mpOp'
+// Aplica os marcadores especiais (arrayUnion etc.) sobre o valor anterior.
+function resolveOp(prev, v) {
+  if (!v || typeof v !== 'object' || !v[OP]) return clone(v)
+  const arr = Array.isArray(prev) ? prev.slice() : []
+  if (v[OP] === 'union') { v.values.forEach((x) => { if (!arr.some((y) => JSON.stringify(y) === JSON.stringify(x))) arr.push(x) }); return arr }
+  if (v[OP] === 'remove') return arr.filter((y) => !v.values.some((x) => JSON.stringify(x) === JSON.stringify(y)))
+  if (v[OP] === 'delete') return undefined
+  return clone(v)
+}
 const randomId = () => crypto.randomUUID().replace(/-/g, '').slice(0, 20)
 
 function getPath(obj, path) {
@@ -21,13 +31,15 @@ function setPath(obj, path, value) {
   const keys = path.split('.')
   let o = obj
   keys.slice(0, -1).forEach((k) => { if (typeof o[k] !== 'object' || o[k] === null) o[k] = {}; o = o[k] })
-  o[keys.at(-1)] = value
+  const k = keys.at(-1)
+  const v = resolveOp(o[k], value)
+  if (v === undefined) delete o[k]; else o[k] = v
 }
 function deepMerge(target, src) {
   for (const [k, v] of Object.entries(src)) {
-    if (v && typeof v === 'object' && !Array.isArray(v) && target[k] && typeof target[k] === 'object' && !Array.isArray(target[k])) {
+    if (v && typeof v === 'object' && !v[OP] && !Array.isArray(v) && target[k] && typeof target[k] === 'object' && !Array.isArray(target[k])) {
       deepMerge(target[k], v)
-    } else target[k] = v
+    } else { const r = resolveOp(target[k], v); if (r === undefined) delete target[k]; else target[k] = r }
   }
   return target
 }
@@ -84,6 +96,9 @@ export function createLocalBackend() {
   const api = {
     mode: 'local',
     now: () => Date.now(),
+    arrayUnion: (...values) => ({ [OP]: 'union', values }),
+    arrayRemove: (...values) => ({ [OP]: 'remove', values }),
+    deleteField: () => ({ [OP]: 'delete' }),
 
     onUser(cb) {
       userListeners.add(cb)
@@ -134,18 +149,18 @@ export function createLocalBackend() {
     },
     async create(colPath, data) {
       const id = randomId()
-      const all = readAll(); all[`${colPath}/${id}`] = clone(data); writeAll(all); changed()
+      const all = readAll(); all[`${colPath}/${id}`] = deepMerge({}, data); writeAll(all); changed()
       return id
     },
     async set(path, data, merge = false) {
       const all = readAll()
-      all[path] = merge && all[path] ? deepMerge(all[path], clone(data)) : clone(data)
+      all[path] = merge && all[path] ? deepMerge(all[path], data) : deepMerge({}, data)
       writeAll(all); changed()
     },
     async update(path, patch) {
       const all = readAll()
       if (!all[path]) throw new Error('Documento não existe: ' + path)
-      for (const [k, v] of Object.entries(patch)) setPath(all[path], k, clone(v))
+      for (const [k, v] of Object.entries(patch)) setPath(all[path], k, v)
       writeAll(all); changed()
     },
     async remove(path) {

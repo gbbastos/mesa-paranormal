@@ -63,3 +63,36 @@ describe('consulta local', () => {
     expect(runQuery(all, 'a/1/sub').map((r) => r.id)).toEqual(['9'])
   })
 })
+
+import { createLocalBackend } from '../src/backend/local.js'
+describe('backend local', () => {
+  it('arrayUnion, arrayRemove, deleteField e caminhos com ponto', async () => {
+    const store = {}
+    globalThis.localStorage = { getItem: (k) => store[k] ?? null, setItem: (k, v) => (store[k] = v), removeItem: (k) => delete store[k] }
+    const b = createLocalBackend()
+    const id = await b.create('c', { members: ['a'], names: { a: 'A' }, x: { y: 1 } })
+    await b.update(`c/${id}`, { members: b.arrayUnion('b', 'a'), 'names.b': 'B', 'x.y': b.deleteField() })
+    let d = await b.get(`c/${id}`)
+    expect(d.members).toEqual(['a', 'b']); expect(d.names).toEqual({ a: 'A', b: 'B' }); expect(d.x).toEqual({})
+    await b.update(`c/${id}`, { members: b.arrayRemove('a') })
+    d = await b.get(`c/${id}`)
+    expect(d.members).toEqual(['b'])
+  })
+})
+
+import { multiplyDice } from '../src/game/dice.js'
+describe('crítico', () => {
+  it('multiplica só os dados', () => {
+    expect(multiplyDice('1d8+2d6+3', 2)).toBe('2d8+4d6+3')
+    expect(multiplyDice('d12+FOR', 3)).toBe('3d12+FOR')
+  })
+})
+
+import { diffPatch } from '../src/composables/useSheet.js'
+describe('gravação parcial', () => {
+  it('gera caminhos com ponto só para o que mudou', () => {
+    const a = { name: 'A', stats: { pv: { current: 5 }, pe: { current: 2 } }, abilities: [1] }
+    const b = { name: 'A', stats: { pv: { current: 3 }, pe: { current: 2 } }, abilities: [1, 2] }
+    expect(diffPatch(a, b)).toEqual({ 'stats.pv': { current: 3 }, abilities: [1, 2] })
+  })
+})

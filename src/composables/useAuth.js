@@ -20,7 +20,11 @@ backend.onUser(async (u) => {
         displayName: u.displayName, photoURL: u.photoURL || '', bio: '', createdAt: backend.now(),
       })
     }
-    stopProfile = backend.watch(`users/${u.uid}`, (p) => (profile.value = p))
+    stopProfile = backend.watch(`users/${u.uid}`, (p) => {
+      profile.value = p
+      // Nome e foto do perfil (editáveis) têm prioridade sobre os da conta Google.
+      if (p && user.value?.uid === u.uid) user.value = { ...u, displayName: p.displayName || u.displayName, photoURL: p.photoURL || u.photoURL }
+    })
   }
   ready.value = true
   readyResolve()

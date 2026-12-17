@@ -5,7 +5,7 @@ import {
 } from 'firebase/auth'
 import {
   getFirestore, doc, collection, getDoc as fbGetDoc, getDocs, setDoc, updateDoc, deleteDoc, addDoc,
-  onSnapshot, query, where, orderBy, limit as fbLimit, serverTimestamp, writeBatch,
+  onSnapshot, query, where, orderBy, limit as fbLimit, serverTimestamp, writeBatch, arrayUnion, arrayRemove, deleteField,
 } from 'firebase/firestore'
 import { getStorage, ref as sref, uploadBytes, getDownloadURL } from 'firebase/storage'
 
@@ -25,12 +25,24 @@ export function createFirebaseBackend(config) {
     return query(collection(db, colPath), ...parts)
   }
 
-  // Firestore não aceita `undefined`; remove esses campos antes de gravar.
-  const clean = (v) => JSON.parse(JSON.stringify(v, (k, x) => (x === undefined ? null : x)))
+  // Firestore não aceita `undefined`; troca por null. Preserva os marcadores especiais
+  // (arrayUnion, serverTimestamp...), que não são objetos simples.
+  const clean = (v) => {
+    if (v === undefined) return null
+    if (Array.isArray(v)) return v.map(clean)
+    if (v && typeof v === 'object') {
+      if (Object.getPrototypeOf(v) !== Object.prototype) return v
+      return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, clean(x)]))
+    }
+    return v
+  }
 
   return {
     mode: 'firebase',
     now: () => serverTimestamp(),
+    arrayUnion: (...v) => arrayUnion(...v),
+    arrayRemove: (...v) => arrayRemove(...v),
+    deleteField: () => deleteField(),
 
     onUser(cb) {
       return onAuthStateChanged(auth, (u) =>

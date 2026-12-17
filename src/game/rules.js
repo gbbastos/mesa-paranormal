@@ -222,3 +222,16 @@ export function fillCurrentToMax(sheet) {
 }
 
 export const uid = () => crypto.randomUUID().slice(0, 8)
+
+// Completa campos que faltam (fichas antigas ou importadas) com os valores padrão.
+export function normalizeSheet(sheet) {
+  const base = blankSheet(sheet.uid)
+  const out = { ...base, ...sheet }
+  for (const k of ['attributes', 'description', 'customClass']) out[k] = { ...base[k], ...(sheet[k] || {}) }
+  out.stats = { ...base.stats }
+  for (const [k, v] of Object.entries(sheet.stats || {})) out.stats[k] = { ...(base.stats[k] || {}), ...v }
+  out.skills = { ...base.skills }
+  for (const [k, v] of Object.entries(sheet.skills || {})) out.skills[k] = { ...(base.skills[k] || { training: 0, bonus: 0 }), ...v }
+  for (const k of ['attacks', 'abilities', 'rituals', 'inventory', 'conditions']) if (!Array.isArray(out[k])) out[k] = []
+  return out
+}

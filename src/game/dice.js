@@ -92,3 +92,10 @@ export function naturalD20(result) {
   if (!d) return null
   return d.kept.length === 1 ? d.rolls[d.kept[0]] : null
 }
+
+// Crítico: multiplica só os dados da fórmula de dano (bônus fixos não multiplicam).
+export function multiplyDice(formula, mult) {
+  const m = Number(mult) || 1
+  if (m === 1) return formula
+  return String(formula).replace(/(\d*)d(\d+)/gi, (_, n, s) => `${(n === '' ? 1 : Number(n)) * m}d${s}`)
+}
