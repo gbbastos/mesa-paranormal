@@ -9,77 +9,17 @@
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
-import { execFileSync } from 'node:child_process'
 import { baixarDados, montarCompendio, dividirEmPartes } from './extrair.mjs'
+import { conectar, projetoPadrao, gcloud, valor, ler } from '../lib/firestore-rest.mjs'
 
 const args = process.argv.slice(2)
 const opt = (nome) => { const i = args.indexOf(nome); return i >= 0 ? args[i + 1] : undefined }
 const flag = (nome) => args.includes(nome)
 const COPIA = path.join(os.homedir(), 'compendio-cris.json')
 
-function projetoPadrao() {
-  try { return JSON.parse(fs.readFileSync(new URL('../../.firebaserc', import.meta.url), 'utf8')).projects.default } catch { return undefined }
-}
 const PROJETO = opt('--projeto') || process.env.GCLOUD_PROJECT || projetoPadrao()
-const EMU = process.env.FIRESTORE_EMULATOR_HOST
+const { EMU, DOCS, api, nomeDoc } = conectar(PROJETO)
 const EMU_AUTH = process.env.FIREBASE_AUTH_EMULATOR_HOST
-
-function gcloud(...a) {
-  return execFileSync('gcloud', a, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim()
-}
-
-let tokenCache
-function token() {
-  if (EMU) return 'owner'
-  if (!tokenCache) {
-    try { tokenCache = gcloud('auth', 'print-access-token') } catch {
-      throw new Error('Não consegui o login do gcloud. Rode isto no Cloud Shell do seu projeto (ou faça "gcloud auth login").')
-    }
-  }
-  return tokenCache
-}
-
-const DOCS = () => `${EMU ? `http://${EMU}` : 'https://firestore.googleapis.com'}/v1/projects/${PROJETO}/databases/(default)/documents`
-
-async function api(url, metodo = 'GET', corpo) {
-  const r = await fetch(url, {
-    method: metodo,
-    headers: { authorization: `Bearer ${token()}`, 'content-type': 'application/json', ...(EMU ? {} : { 'x-goog-user-project': PROJETO }) },
-    body: corpo ? JSON.stringify(corpo) : undefined,
-  })
-  const txt = await r.text()
-  const json = txt ? JSON.parse(txt) : {}
-  if (!r.ok) {
-    const e = new Error(json.error?.message || `HTTP ${r.status}`)
-    e.status = r.status
-    throw e
-  }
-  return json
-}
-
-// Valores no formato da API REST do Firestore.
-function valor(v) {
-  if (v === null || v === undefined) return { nullValue: null }
-  if (typeof v === 'string') return { stringValue: v }
-  if (typeof v === 'boolean') return { booleanValue: v }
-  if (typeof v === 'number') return Number.isInteger(v) ? { integerValue: String(v) } : { doubleValue: v }
-  if (Array.isArray(v)) return { arrayValue: { values: v.map(valor) } }
-  if (v instanceof Date) return { timestampValue: v.toISOString() }
-  return { mapValue: { fields: Object.fromEntries(Object.entries(v).map(([k, x]) => [k, valor(x)])) } }
-}
-function ler(v) {
-  if (!v) return undefined
-  if ('stringValue' in v) return v.stringValue
-  if ('integerValue' in v) return Number(v.integerValue)
-  if ('doubleValue' in v) return v.doubleValue
-  if ('booleanValue' in v) return v.booleanValue
-  if ('nullValue' in v) return null
-  if ('arrayValue' in v) return (v.arrayValue.values || []).map(ler)
-  if ('mapValue' in v) return Object.fromEntries(Object.entries(v.mapValue.fields || {}).map(([k, x]) => [k, ler(x)]))
-  if ('timestampValue' in v) return v.timestampValue
-  return undefined
-}
-const nomeDoc = (rel) => `projects/${PROJETO}/databases/(default)/documents/${rel}`
 
 async function obterCompendio() {
   const arq = opt('--arquivo')

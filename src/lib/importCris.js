@@ -56,7 +56,7 @@ export function convertCharacter(c, uidOwner) {
   const s = blankSheet(uidOwner)
   s.name = c.name || 'Sem nome'
   s.player = c.player || ''
-  s.imageUrl = c.sheetPictureURL || ''
+  s.imageUrl = absUrl(c.sheetPictureURL)
   s.origin = c.backgroundName || ''
   const clsKey = Object.keys(CLASSES).find((k) => CLASSES[k].label === (c.statsClass || c.className))
   s.className = clsKey || 'personalizada'
@@ -159,7 +159,7 @@ export function convertCreature(c) {
       immunities: [capList(c.imunidades), typeof c.imunidadesAditional === 'string' ? c.imunidadesAditional : ''].filter(Boolean).join(', '),
       skills: [skillText, extra].filter(Boolean).join(', '),
       abilities: abilities.join('\n\n'),
-      description: stripHtml(c.description), imageUrl: c.sheetPictureURL || c.fullPictureURL || '',
+      description: stripHtml(c.description), imageUrl: absUrl(c.sheetPictureURL || c.fullPictureURL),
       attributes: mapAttributes(c.attributes), actions,
     },
   }
@@ -194,4 +194,77 @@ export function parseBackup(json) {
   const hb = []
   for (const k of ['homebrewRituals', 'homebrewItems', 'homebrewPowers', 'homebrewCreatures']) for (const h of b[k] || []) hb.push({ kind: k, raw: h })
   return { characters: mine, otherCharacters: others, homebrew: hb, campaigns: b.campaigns || [], user: b.user, uid: b.uid || b.user?._id }
+}
+
+// --- Campanhas: log, cenas da mesa virtual, combates e fichas de investigação
+
+const CRIS = 'https://crisordemparanormal.com'
+// Imagens com caminho relativo eram do próprio site antigo.
+export const absUrl = (u) => (typeof u === 'string' && u.startsWith('/') ? CRIS + u : (u || ''))
+
+// Mensagens do log (as últimas `limit`); rolagens secretas ficam de fora.
+export function convertLog(logDoc, limit = 200) {
+  const msgs = Array.isArray(logDoc?.campaignLogMessages) ? logDoc.campaignLogMessages : []
+  const out = []
+  for (const m of msgs) {
+    if (!m || m.isPrivate) continue
+    const at = n(m.timestamp, 0) > 0 ? new Date(n(m.timestamp)) : null
+    const c = m.content
+    const base = { author: typeof m.sender === 'string' ? m.sender : (m.sender?.name || 'Alguém'), characterId: null, createdAt: at }
+    if (m.contentType === 'attackRoll' && c && typeof c === 'object') {
+      out.push({
+        ...base, kind: 'roll', label: `Ataque: ${c.title || ''}`.trim(), formula: c.attackNotation || c.notation || '',
+        total: n(c.totalAttack), text: stripHtml(c.attackTooltip || c.output || ''), crit: !!c.critical, fumble: false,
+        damage: { formula: c.damageNotation || '', total: n(c.totalDamage), text: stripHtml(c.damageTooltip || ''), type: '' },
+      })
+    } else if (c && typeof c === 'object') {
+      out.push({
+        ...base, kind: 'roll', label: c.title || '', formula: c.notation || '', total: n(c.total),
+        text: stripHtml(c.output || ''), crit: false, fumble: false,
+      })
+    } else if (typeof c === 'string' && c.trim()) {
+      out.push({ ...base, kind: 'text', text: stripHtml(c) })
+    }
+  }
+  return out.slice(-limit)
+}
+
+// Cenas: o site antigo posicionava tokens livremente em pixels; aqui viram casas da grade,
+// mantendo a disposição relativa.
+export function convertScenes(vtt, { cols = 20, rows = 14 } = {}) {
+  const cenas = Array.isArray(vtt?.cenas) ? vtt.cenas : []
+  const scenes = cenas.map((c, i) => {
+    const toks = (c.tokens || []).filter((t) => t && t.styles)
+    const xs = toks.map((t) => n(t.styles.x)), ys = toks.map((t) => n(t.styles.y))
+    const minX = Math.min(...xs, 0), maxX = Math.max(...xs, 1), minY = Math.min(...ys, 0), maxY = Math.max(...ys, 1)
+    const scale = Math.max((maxX - minX) / (cols - 1), (maxY - minY) / (rows - 1), 76)
+    const used = new Set()
+    const tokens = toks.map((t) => {
+      let x = Math.max(0, Math.min(cols - 1, Math.round((n(t.styles.x) - minX) / scale)))
+      let y = Math.max(0, Math.min(rows - 1, Math.round((n(t.styles.y) - minY) / scale)))
+      for (let k = 0; used.has(`${x},${y}`) && k < cols * rows; k++) { x = (x + 1) % cols; if (x === 0) y = (y + 1) % rows }
+      used.add(`${x},${y}`)
+      return { name: t.name || '', imageUrl: absUrl(t.imgURL), x, y, size: 1 }
+    })
+    return { key: c.id || String(i), name: c.name || `Cena ${i + 1}`, backgroundUrl: absUrl(c.imgURL), cols, rows, order: i, tokens }
+  })
+  return { scenes, activeKey: vtt?.currentPlayersCena || vtt?.currentCena || scenes[0]?.key || null }
+}
+
+// Combates salvos: as ameaças viram participantes (ocultos, como ao montar um encontro).
+export function convertCombats(combats) {
+  return (Array.isArray(combats) ? combats : []).map((cb, i) => ({
+    name: cb.name || `Combate ${i + 1}`,
+    creatures: (cb.creatures || []).map((cr) => ({ raw: cr, initiative: cr.initiativeValue != null && cr.initiativeValue !== '' ? n(cr.initiativeValue) : null })),
+  }))
+}
+
+// Fichas de investigação viram texto nas anotações do mestre.
+export function investigationNotes(camp) {
+  const sheets = Array.isArray(camp?.investigationSheets) ? camp.investigationSheets : []
+  return sheets.map((s) => [
+    `## ${s.name || 'Investigação'}`,
+    s.summary && `Resumo: ${stripHtml(s.summary)}`, s.goal && `Objetivo: ${stripHtml(s.goal)}`,
+    s.questions && `Perguntas: ${stripHtml(s.questions)}`, s.clues && `Pistas: ${stripHtml(s.clues)}`,
+  ].filter(Boolean).join('\n')).join('\n\n')
 }

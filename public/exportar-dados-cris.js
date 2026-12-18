@@ -81,12 +81,6 @@
     if (!r.ok) { console.warn(`Não consegui ler ${col}:`, r.status); return []; }
     return (await r.json()).filter((x) => x.document).map((x) => doc(x.document));
   };
-  const listSub = async (path) => {
-    const r = await fetch(`${BASE}/${path}?pageSize=300`, { headers: H });
-    if (!r.ok) return [];
-    return ((await r.json()).documents || []).map(doc);
-  };
-
   // 3) Lê tudo
   const out = { exportedAt: new Date().toISOString(), uid, source: "crisordemparanormal.com" };
   out.user = await getDoc("users", uid);
@@ -107,7 +101,6 @@
     camp._characters = await query("characters", "campaignDocId", "EQUAL", id);
     camp._log = (camp.campaignLogId && (await getDoc("campaignLogs", camp.campaignLogId))) || (await getDoc("campaignLogs", id));
     camp._vtt = await getDoc("vtt", id);
-    camp._combats = await listSub(`campaigns/${id}/combats`);
     out.campaigns.push(camp);
   }
 

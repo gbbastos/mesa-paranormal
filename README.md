@@ -22,7 +22,9 @@ Enquanto o site antigo estiver no ar, **cada pessoa do grupo** faz:
 3. Cole todo o conteúdo de [`public/exportar-dados-cris.js`](public/exportar-dados-cris.js) e aperte Enter.
 4. Guarde o arquivo `cris-backup-AAAA-MM-DD.json` que vai ser baixado.
 
-Depois, no Mesa Paranormal, vá em **Importar** e envie esse arquivo.
+Depois, no Mesa Paranormal, vá em **Importar** e envie esse arquivo. Das campanhas em que você
+era mestre vêm junto as anotações, as fichas de investigação, as últimas 200 mensagens do log
+(sem as rolagens secretas), as cenas da mesa virtual com os tokens e os combates salvos.
 
 ## Testar agora, sem configurar nada
 
@@ -56,6 +58,13 @@ os dados ficam só no seu navegador (bom para ver como é, não para jogar em gr
    Você fica como administrador do grupo; na página **Compêndio** do site, botão **Grupo**, adicione
    até 9 amigos (cada um precisa ter entrado no site uma vez). Se o site antigo já tiver saído do ar,
    use a cópia: `bash scripts/importar-compendio.sh --arquivo ~/compendio-cris.json`.
+5. Depois que o grupo importar os backups, copie as imagens (fotos das fichas, capas, fundos de
+   cena, tokens, ameaças) que ainda estão no site antigo para o seu banco, antes que ele saia do ar:
+   ```bash
+   bash scripts/copiar-imagens-cris.sh
+   ```
+   Pode rodar de novo sempre que alguém importar algo; o que já foi copiado é pulado.
+   Para só ver o que seria feito: `bash scripts/copiar-imagens-cris.sh --simular`.
 
 ### Jeito manual
 
@@ -102,7 +111,7 @@ Para atualizar o site depois de uma mudança no código, rode `npm run deploy` d
 | Compêndio | Rituais, ameaças, habilidades/poderes (de classe, trilha, origem e paranormais), itens e armas, origens, classes e perícias, com busca e filtros; adiciona à ficha (arma vira ataque) e as ameaças aparecem no combate e na mesa virtual; só o grupo fechado (até 10 pessoas) vê |
 | Homebrew | Rituais, itens, habilidades e ameaças; públicos ou privados; copiar de outra pessoa; inserir direto na ficha |
 | Live (OBS) | `/agente/ID/live` (cartão) e `/agente/ID/live/pv`, `/pe`, `/san`, `/pd` (barras), fundo transparente, atualiza ao vivo |
-| Importar | Backup do site antigo: fichas (mantendo os valores máximos e atuais), homebrews e campanhas em que você era mestre |
+| Importar | Backup do site antigo: fichas (mantendo os valores máximos e atuais), homebrews e campanhas em que você era mestre (com log, cenas e tokens, combates e fichas de investigação); script para copiar as imagens |
 
 Diferenças em relação ao site antigo: não há limites de quantidade (a ferramenta é de vocês),
 não há anúncios nem blog, e os sistemas de parceiros (Invazores, Brutal, Oblivio, Despertados)

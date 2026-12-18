@@ -47,3 +47,58 @@ describe('importar ficha', () => {
     expect(() => parseBackup({ foo: 1 })).toThrow()
   })
 })
+
+describe('campanhas: log, cenas, combates', async () => {
+  const { convertLog, convertScenes, convertCombats, investigationNotes, absUrl } = await import('../src/lib/importCris.js')
+
+  it('converte o log e pula as rolagens secretas', () => {
+    const log = convertLog({ campaignLogMessages: [
+      { sender: 'Ana', timestamp: 1700000000000, contentType: 'roll', content: { title: 'Ocultismo', total: 17, output: '<b>[12]</b>+5', notation: '1d20+5' } },
+      { sender: 'Mestre', timestamp: 1700000001000, contentType: 'roll', isPrivate: true, content: { title: 'Segredo', total: 3 } },
+      { sender: 'Bruno', timestamp: 1700000002000, contentType: 'attackRoll', content: { title: 'Machete', totalAttack: 21, totalDamage: 9, critical: true, attackTooltip: '<i>21</i>' } },
+      { sender: 'Ana', timestamp: 1700000003000, content: 'Vou abrir a porta' },
+    ] })
+    expect(log).toHaveLength(3)
+    expect(log[0]).toMatchObject({ kind: 'roll', author: 'Ana', label: 'Ocultismo', total: 17, formula: '1d20+5', text: '[12]+5' })
+    expect(log[0].createdAt.getTime()).toBe(1700000000000)
+    expect(log[1]).toMatchObject({ kind: 'roll', label: 'Ataque: Machete', total: 21, crit: true, text: '21', damage: { total: 9 } })
+    expect(log[2]).toMatchObject({ kind: 'text', text: 'Vou abrir a porta' })
+    expect(convertLog(null)).toEqual([])
+    const many = { campaignLogMessages: Array.from({ length: 250 }, (_, i) => ({ sender: 'x', content: `m${i}` })) }
+    expect(convertLog(many).at(-1).text).toBe('m249')
+    expect(convertLog(many)).toHaveLength(200)
+  })
+
+  it('converte as cenas, ajustando os tokens à grade sem sobrepor', () => {
+    const { scenes, activeKey } = convertScenes({
+      currentCena: 'a', currentPlayersCena: 'b',
+      cenas: [
+        { id: 'a', name: 'Rua', imgURL: '/img/rua.png', tokens: [
+          { name: 'A', imgURL: 'https://x/a.png', styles: { x: 0, y: 0 } },
+          { name: 'B', styles: { x: 10, y: 5 } },
+          { name: 'C', styles: { x: 1900, y: 1300 } },
+        ] },
+        { id: 'b', name: 'Casa', tokens: [] },
+      ],
+    })
+    expect(activeKey).toBe('b')
+    expect(scenes).toHaveLength(2)
+    expect(scenes[0]).toMatchObject({ key: 'a', name: 'Rua', backgroundUrl: 'https://crisordemparanormal.com/img/rua.png', cols: 20, rows: 14, order: 0 })
+    const pos = scenes[0].tokens.map((t) => `${t.x},${t.y}`)
+    expect(new Set(pos).size).toBe(3)
+    expect(scenes[0].tokens[0]).toMatchObject({ x: 0, y: 0, imageUrl: 'https://x/a.png' })
+    for (const t of scenes[0].tokens) { expect(t.x).toBeLessThan(20); expect(t.y).toBeLessThan(14) }
+    expect(convertScenes(undefined)).toEqual({ scenes: [], activeKey: null })
+  })
+
+  it('converte combates e fichas de investigação', () => {
+    const cbs = convertCombats([{ name: 'Emboscada', creatures: [{ name: 'Zumbi', initiativeValue: 12 }, { name: 'Zumbi 2' }] }, {}])
+    expect(cbs[0].name).toBe('Emboscada')
+    expect(cbs[0].creatures.map((c) => c.initiative)).toEqual([12, null])
+    expect(cbs[1]).toEqual({ name: 'Combate 2', creatures: [] })
+    const notes = investigationNotes({ investigationSheets: [{ name: 'Caso 1', summary: '<p>Sumiço</p>', clues: 'Pegadas' }] })
+    expect(notes).toBe('## Caso 1\nResumo: Sumiço\nPistas: Pegadas')
+    expect(absUrl('')).toBe('')
+    expect(absUrl('https://a/b')).toBe('https://a/b')
+  })
+})

@@ -41,7 +41,12 @@ async function send() {
     text.value = ''
   } catch (e) { toastError(e) }
 }
-const time = (v) => new Date(toMillis(v)).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })
+const time = (v) => {
+  const d = new Date(toMillis(v))
+  const hm = d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })
+  // Mensagens de outro dia (como as trazidas do site antigo) mostram a data também.
+  return d.toDateString() === new Date().toDateString() ? hm : `${d.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit', year: '2-digit' })} ${hm}`
+}
 </script>
 
 <template>
@@ -52,14 +57,14 @@ const time = (v) => new Date(toMillis(v)).toLocaleTimeString('pt-BR', { hour: '2
         <div class="meta"><strong>{{ m.author }}</strong> <span class="muted">{{ time(m.createdAt) }}</span></div>
         <template v-if="m.kind === 'text'"><div class="msg">{{ m.text }}</div></template>
         <template v-else>
-          <div class="small muted">{{ m.label ? m.label + ' · ' : '' }}{{ m.formula }}</div>
+          <div class="small muted">{{ [m.label, m.formula].filter(Boolean).join(' · ') }}</div>
           <div class="row" style="gap:.5rem">
             <span class="total" :class="{ ok: m.crit, error: m.fumble }">{{ m.total }}</span>
             <span class="small muted">{{ m.text }}</span>
             <span v-if="m.crit" class="tag accent">crítico</span>
             <span v-if="m.fumble" class="tag">1 natural</span>
           </div>
-          <div v-if="m.damage" class="small">Dano: <strong>{{ m.damage.total }}</strong> <span class="muted">({{ m.damage.formula }}: {{ m.damage.text }})</span></div>
+          <div v-if="m.damage" class="small">Dano: <strong>{{ m.damage.total }}</strong> <span v-if="m.damage.formula || m.damage.text" class="muted">({{ [m.damage.formula, m.damage.text].filter(Boolean).join(': ') }})</span></div>
         </template>
       </div>
     </div>

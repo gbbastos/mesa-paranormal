@@ -23,6 +23,7 @@
     "@vitejs/plugin-vue": "^5.2.4",
     "acorn": "^8.19.2",
     "firebase-tools": "^14.27.0",
+    "sharp": "^0.35.6",
     "vite": "^6.4.6",
     "vitest": "^3.2.7"
   }
