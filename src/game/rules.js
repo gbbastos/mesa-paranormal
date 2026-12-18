@@ -131,9 +131,32 @@ export function patenteFor(pp) {
   return [...PATENTES].reverse().find((p) => (Number(pp) || 0) >= p.pp) || PATENTES[0]
 }
 
+// Poderes que mudam números da ficha sozinhos (os mesmos que o site antigo automatizava).
+// Valem quando a habilidade na ficha está marcada como automática (campo `auto`).
+// Os que dependem do NEX acompanham a subida de nível.
+export const AUTOMATIONS = {
+  'potencial-aprimorado': { name: 'Potencial Aprimorado', text: '+1 PE por NEX', pe: (l) => l },
+  'sangue-de-ferro': { name: 'Sangue de Ferro', text: '+2 PV por NEX', pv: (l) => 2 * l },
+  calejado: { name: 'Calejado', text: '+1 PV por NEX', pv: (l) => l },
+  'casca-grossa': { name: 'Casca Grossa', text: '+1 PV por NEX', pv: (l) => l },
+  'cicatrizes-psicologicas': { name: 'Cicatrizes Psicológicas', text: '+1 SAN por NEX', san: (l) => l },
+  dedicacao: { name: 'Dedicação', text: '+1 PE e +1 por NEX ímpar; +1 PE por rodada', pe: (l) => Math.ceil(l / 2), peTurn: 1 },
+  'mobilidade-acrobatica': { name: 'Mobilidade Acrobática', text: '+2 Defesa, +3m de deslocamento', defense: 2, movement: 3 },
+  patrulha: { name: 'Patrulha', text: '+2 Defesa', defense: 2 },
+  'reflexos-defensivos': { name: 'Reflexos Defensivos', text: '+2 Defesa e em testes de resistência', defense: 2, skills: { fortitude: 2, reflexos: 2, vontade: 2 } },
+  gatuno: { name: 'Gatuno', text: '+5 em Atletismo e Crime', skills: { atletismo: 5, crime: 5 } },
+  'rituais-eficientes': { name: 'Rituais Eficientes', text: '+5 na DT dos rituais', ritualDt: 5 },
+}
+const foldName = (n) => String(n || '').replace(/^\s*NEX\s*\d+%\s*-\s*/i, '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim()
+const AUTO_BY_NAME = Object.fromEntries(Object.entries(AUTOMATIONS).map(([id, a]) => [foldName(a.name), id]))
+export const automationFor = (name) => AUTO_BY_NAME[foldName(name)] || null
+const activeAutomations = (sheet) => (sheet.abilities || [])
+  .map((a) => (a?.auto ? AUTOMATIONS[typeof a.auto === 'string' ? a.auto : automationFor(a.name)] : null)).filter(Boolean)
+
 export function skillBonus(sheet, key) {
   const s = sheet.skills?.[key] || {}
-  return (Number(s.training) || 0) + (Number(s.bonus) || 0)
+  const auto = activeAutomations(sheet).reduce((t, a) => t + (a.skills?.[key] || 0), 0)
+  return (Number(s.training) || 0) + (Number(s.bonus) || 0) + auto
 }
 
 // Valores derivados da ficha.
@@ -151,7 +174,9 @@ export function computeStats(sheet) {
     const attrBonus = attr ?? 0
     return ini + attrBonus + (lvl - 1) * (per + attrBonus)
   }
-  const bonus = (k) => Number(st[k]?.bonus) || 0
+  const autos = activeAutomations(sheet)
+  const autoSum = (k) => autos.reduce((t, a) => t + (typeof a[k] === 'function' ? a[k](lvl) : Number(a[k]) || 0), 0)
+  const bonus = (k) => (Number(st[k]?.bonus) || 0) + autoSum(k)
   const protection = (sheet.inventory || []).filter((i) => i.equipped).reduce((s, i) => s + (Number(i.defense) || 0), 0)
   const defense = 10 + agi + protection + bonus('defense')
   const load = (sheet.inventory || []).reduce((s, i) => s + (Number(i.space) || 0) * (Number(i.quantity) || 1), 0)

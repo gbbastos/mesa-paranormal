@@ -1,5 +1,5 @@
 // Converte uma entrada do compêndio (ou de homebrew) no formato das listas da ficha.
-import { uid } from '../game/rules.js'
+import { uid, automationFor } from '../game/rules.js'
 
 export const SHEET_TARGET = { ritual: 'rituals', item: 'inventory', ability: 'abilities' }
 
@@ -20,6 +20,7 @@ export function toSheetEntry(h) {
   }
   return {
     id: uid(), name: h.name, source: d.source || (h.compendium ? 'Livro' : 'Homebrew'), cost: Number(d.cost) || 0,
+    auto: !!automationFor(h.name),
     description: [d.prerequisites && !String(d.description || '').includes(d.prerequisites) ? `Pré-requisito: ${d.prerequisites}` : '', d.description || ''].filter(Boolean).join('\n'),
   }
 }

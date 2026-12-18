@@ -1,5 +1,5 @@
 // Converte o backup do site antigo (gerado por exportar-dados-cris.js) para o formato deste app.
-import { blankSheet, computeStats, SKILL_BY_LABEL, CLASSES, uid } from '../game/rules.js'
+import { blankSheet, computeStats, SKILL_BY_LABEL, CLASSES, uid, automationFor } from '../game/rules.js'
 
 const ATTR = { dex: 'agi', str: 'for', int: 'int', pre: 'pre', con: 'vig' }
 const n = (v, d = 0) => { const x = parseFloat(v); return Number.isFinite(x) ? x : d }
@@ -77,7 +77,10 @@ export function convertCharacter(c, uidOwner) {
   if (res) s.resistances = [s.resistances, res].filter(Boolean).join('; ')
   s.proficiencies = stripHtml(c.proficiencies)
   s.attacks = (c.attacks || []).map(mapAttack)
-  s.abilities = (c.powers || []).map((p) => ({ id: uid(), name: p.name || 'Poder', source: p.type || p.source?.label || '', cost: n(p.cost), description: stripHtml(p.description) }))
+  s.abilities = (c.powers || []).map((p) => ({
+    id: uid(), name: p.name || 'Poder', source: p.type || p.source?.label || '', cost: n(p.cost), description: stripHtml(p.description),
+    auto: !!(p.hasAutomation && p.isAutomationOn && automationFor(p.name)),
+  }))
   s.rituals = (c.rituals || []).map((r) => ({
     id: uid(), name: r.name || 'Ritual', element: r.element || 'Conhecimento', circle: n(r.circle, 1),
     cost: n(r.cost, [0, 1, 3, 6, 10][n(r.circle, 1)] || 1), execution: r.execution || '', range: r.range || '',

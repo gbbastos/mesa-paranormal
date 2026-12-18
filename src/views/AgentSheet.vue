@@ -1,12 +1,12 @@
 <script setup>
-import { computed, ref, watch } from 'vue'
+import { computed, ref, watch, nextTick } from 'vue'
 import { useRoute } from 'vue-router'
 import { useAuth } from '../composables/useAuth.js'
 import { useEditableDoc } from '../composables/useSheet.js'
 import { useDoc, useList } from '../composables/useLive.js'
 import {
   ATTRIBUTES, SKILLS, TRAINING, CLASSES, ORIGINS, ELEMENTS, ELEMENT_COLORS, NEX_VALUES, CONDITIONS,
-  DAMAGE_TYPES, ITEM_CATEGORIES, computeStats, skillBonus, patenteFor, uid, normalizeSheet,
+  DAMAGE_TYPES, ITEM_CATEGORIES, computeStats, skillBonus, patenteFor, uid, normalizeSheet, AUTOMATIONS, automationFor,
 } from '../game/rules.js'
 import { testFormula, multiplyDice, roll as rollDice } from '../game/dice.js'
 import { rollAndLog } from '../lib/log.js'
@@ -32,9 +32,9 @@ const canEdit = computed(() => isOwner.value || (isGm.value && s.value?.gmCanEdi
 const c = computed(() => (s.value ? computeStats(s.value) : null))
 const cls = computed(() => CLASSES[s.value?.className] || CLASSES.personalizada)
 const patente = computed(() => patenteFor(s.value?.prestige))
-const tab = ref('pericias')
+const tab = ref('combate')
 const tabs = computed(() => [
-  ['pericias', 'Perícias'], ['combate', 'Combate'], ['habilidades', 'Habilidades'], ['rituais', 'Rituais'],
+  ['combate', 'Combate'], ['habilidades', 'Habilidades'], ['rituais', 'Rituais'],
   ['inventario', 'Inventário'], ['descricao', 'Descrição'], ['config', 'Ajustes'],
   ...(s.value?.campaignId ? [['log', 'Log da campanha']] : []),
 ])
@@ -113,17 +113,69 @@ const hbOptions = computed(() => {
     .filter((h) => !term || fold(h.name).includes(term) || fold(h.data?.source).includes(term))
     .sort((a, b) => a.name.localeCompare(b.name))
 })
-watch(hbType, () => { hbQ.value = '' })
+let presetQ = ''
+watch(hbType, () => { hbQ.value = presetQ; presetQ = '' })
+function openPicker(type, q = '') { presetQ = q; hbType.value = type; if (tab.value !== { ritual: 'rituais', item: 'inventario', ability: 'habilidades' }[type]) tab.value = { ritual: 'rituais', item: 'inventario', ability: 'habilidades' }[type] }
+
+// --- Subir (ou descer) de NEX: atualiza os valores atuais pela diferença dos máximos,
+// como no site antigo, e mostra o que o novo NEX dá.
+const levelUp = ref(null)
+function changeNex(newNex) {
+  const oldNex = s.value.nex
+  if (newNex === oldNex) return
+  const { gains: all, before, after } = withMaxDelta(() => { s.value.nex = newNex })
+  const shown = s.value.useDetermination ? ['pv', 'pd'] : ['pv', 'pe', 'san']
+  const gains = Object.fromEntries(Object.entries(all).filter(([k]) => shown.includes(k)))
+  if (newNex > oldNex) levelUp.value = { from: oldNex, to: newNex, gains, ritualDt: after.ritualDt - before.ritualDt, peTurn: after.peTurn - before.peTurn }
+}
+const fold = (x) => String(x || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim()
+const levelSteps = computed(() => {
+  const lu = levelUp.value
+  if (!lu) return []
+  const clsData = compendium.byType('class').find((x) => fold(x.name) === fold(cls.value.label))
+  const trail = fold(s.value.trilha)
+  const have = new Set((s.value.abilities || []).map((a) => fold(a.name)))
+  return NEX_VALUES.filter((n) => n > lu.from && n <= lu.to).map((n) => {
+    const idx = NEX_VALUES.indexOf(n)
+    const text = clsData?.data?.table?.[idx]?.replace(/^NEX \d+%:\s*/, '') || ''
+    const trailAbilities = trail ? compendium.byType('ability').filter((a) => fold(a.data?.source).startsWith(`trilha ${trail} (`) && a.name.startsWith(`NEX ${n}%`)) : []
+    return {
+      nex: n, text,
+      trail: trailAbilities.map((a) => ({ item: a, has: have.has(fold(a.name)) })),
+      classPower: /poder de (combatente|especialista|ocultista)/i.test(text),
+      ritual: /escolhido pelo outro lado|ritual/i.test(text) && cls.value.label === 'Ocultista',
+      reminders: /aumento de atributo/i.test(text) || /grau de treinamento/i.test(text) || /versatilidade/i.test(text),
+    }
+  })
+})
+function addTrail(a) { insertHomebrew(a) }
+const autoText = (a) => { const id = a.auto ? (typeof a.auto === 'string' ? a.auto : automationFor(a.name)) : null; return id ? `automático: ${AUTOMATIONS[id].text}` : '' }
+// Aplica uma mudança e soma a diferença dos máximos aos valores atuais (como o site antigo fazia).
+function withMaxDelta(change) {
+  const before = computeStats(s.value)
+  change()
+  const after = computeStats(s.value)
+  const gains = {}
+  for (const k of ['pv', 'pe', 'san', 'pd']) {
+    const d = after[k] - before[k]
+    if (!d) continue
+    gains[k] = d
+    s.value.stats[k].current = Math.max(0, Math.min(after[k], (Number(s.value.stats[k].current) || 0) + d))
+  }
+  return { gains, before, after }
+}
 function insertHomebrew(h, asAttack = false) {
   const target = asAttack ? 'attacks' : SHEET_TARGET[h.type]
-  s.value[target] = [...(s.value[target] || []), asAttack ? weaponAttack(h) : toSheetEntry(h)]
+  withMaxDelta(() => { s.value[target] = [...(s.value[target] || []), asAttack ? weaponAttack(h) : toSheetEntry(h)] })
   toast(`"${h.name}" adicionado à ficha.`)
 }
 
 // --- Campos das listas
 const abilityFields = [
   { key: 'name', label: 'Nome' }, { key: 'source', label: 'Origem (classe, trilha, poder…)' },
-  { key: 'cost', label: 'Custo (PE/PD)', type: 'number' }, { key: 'description', label: 'Descrição', type: 'textarea' },
+  { key: 'cost', label: 'Custo (PE/PD)', type: 'number' },
+  { key: 'auto', label: 'Aplicar automático (Calejado, Potencial Aprimorado, Gatuno…)', type: 'checkbox' },
+  { key: 'description', label: 'Descrição', type: 'textarea' },
 ]
 const ritualFields = [
   { key: 'name', label: 'Nome' }, { key: 'element', label: 'Elemento', type: 'select', options: ELEMENTS },
@@ -185,7 +237,7 @@ function exportJson() {
           <div><label>Trilha</label>
             <input v-model="s.trilha" list="trilhas" /><datalist id="trilhas"><option v-for="t in cls.trilhas" :key="t" :value="t" /></datalist></div>
           <div><label>Origem</label><input v-model="s.origin" list="origens" /><datalist id="origens"><option v-for="o in ORIGINS" :key="o.name" :value="o.name" /></datalist></div>
-          <div><label>NEX</label><select v-model.number="s.nex"><option v-for="n in NEX_VALUES" :key="n" :value="n">{{ n }}%</option></select></div>
+          <div><label>NEX</label><select :value="s.nex" @change="changeNex(Number($event.target.value))"><option v-for="n in NEX_VALUES" :key="n" :value="n">{{ n }}%</option></select></div>
           <div><label>Afinidade</label><select v-model="s.affinity"><option value="">—</option><option v-for="e in ELEMENTS" :key="e">{{ e }}</option></select></div>
           <div><label>Pontos de prestígio</label><input type="number" v-model.number="s.prestige" /></div>
           <div><label>Jogador(a)</label><input v-model="s.player" /></div>
@@ -258,28 +310,29 @@ function exportJson() {
         </section>
       </aside>
 
+      <!-- Perícias (sempre à vista) -->
+      <section class="panel skills">
+        <h3>Perícias</h3>
+        <table class="sk">
+          <thead><tr><th>Perícia</th><th>Treino</th><th>Outros</th><th>Total</th><th></th></tr></thead>
+          <tbody>
+            <tr v-for="sk in SKILLS" :key="sk.key" :class="{ trained: s.skills[sk.key]?.training > 0 }">
+              <td><span class="sk-name">{{ sk.label }}</span> <span class="muted small">{{ sk.attr.toUpperCase() }}</span></td>
+              <td><select v-model.number="s.skills[sk.key].training" :disabled="!canEdit" :aria-label="'Treino em ' + sk.label">
+                <option v-for="t in TRAINING" :key="t.value" :value="t.value">{{ t.label }}</option></select></td>
+              <td><input type="number" v-model.number="s.skills[sk.key].bonus" :disabled="!canEdit" :aria-label="'Outros bônus em ' + sk.label" /></td>
+              <td><strong>{{ skillBonus(s, sk.key) >= 0 ? '+' : '' }}{{ skillBonus(s, sk.key) }}</strong></td>
+              <td><button class="btn small icon" :title="'Rolar ' + sk.label" :aria-label="'Rolar ' + sk.label" @click="rollSkill(sk)">🎲</button></td>
+            </tr>
+          </tbody>
+        </table>
+      </section>
+
       <!-- Abas -->
       <section class="panel main">
         <nav class="tabs"><button v-for="[k, l] in tabs" :key="k" :class="{ active: tab === k }" @click="tab = k">{{ l }}</button></nav>
 
-        <div v-if="tab === 'pericias'" class="table-wrap">
-          <table>
-            <thead><tr><th>Perícia</th><th>Atr.</th><th>Treino</th><th>Outros</th><th>Total</th><th></th></tr></thead>
-            <tbody>
-              <tr v-for="sk in SKILLS" :key="sk.key" :class="{ trained: s.skills[sk.key]?.training > 0 }">
-                <td>{{ sk.label }}</td>
-                <td class="muted small">{{ sk.attr.toUpperCase() }} ({{ s.attributes[sk.attr] }})</td>
-                <td><select v-model.number="s.skills[sk.key].training" :disabled="!canEdit" style="width:auto">
-                  <option v-for="t in TRAINING" :key="t.value" :value="t.value">{{ t.label }}</option></select></td>
-                <td><input type="number" v-model.number="s.skills[sk.key].bonus" :disabled="!canEdit" style="width:4.5rem" /></td>
-                <td><strong>{{ skillBonus(s, sk.key) >= 0 ? '+' : '' }}{{ skillBonus(s, sk.key) }}</strong></td>
-                <td><button class="btn small" @click="rollSkill(sk)">Rolar</button></td>
-              </tr>
-            </tbody>
-          </table>
-        </div>
-
-        <div v-else-if="tab === 'combate'" class="stack">
+        <div v-if="tab === 'combate'" class="stack">
           <EntryList v-model="s.attacks" :fields="attackFields" :editable="canEdit" add-label="+ Ataque"
             :new-item="() => ({ skill: 'luta', bonus: 0, damage: '1d6', damageType: 'Impacto', critRange: 20, critMult: 2 })"
             :summary="(a) => `${a.damage} ${a.damageType || ''} · crít ${a.critRange}/x${a.critMult}`">
@@ -293,9 +346,9 @@ function exportJson() {
 
         <div v-else-if="tab === 'habilidades'">
           <EntryList v-model="s.abilities" :fields="abilityFields" :editable="canEdit" add-label="+ Habilidade/poder"
-            :summary="(a) => [a.source, a.cost ? `${a.cost} ${resKey.toUpperCase()}` : ''].filter(Boolean).join(' · ')">
+            :summary="(a) => [a.source, a.cost ? `${a.cost} ${resKey.toUpperCase()}` : '', autoText(a)].filter(Boolean).join(' · ')">
             <template #actions="{ item }"><button v-if="item.cost && canEdit" class="btn small" @click="spend(item.cost, item.name)">Usar</button></template>
-            <template #footer><button class="btn small" @click="hbType = 'ability'">Do Compêndio/homebrew…</button></template>
+            <template #footer><button class="btn small" @click="openPicker('ability')">Do Compêndio/homebrew…</button></template>
           </EntryList>
         </div>
 
@@ -309,7 +362,7 @@ function exportJson() {
               <button v-if="canEdit" class="btn small" @click="spend(item.cost, item.name)">Conjurar</button>
               <button v-if="item.damage" class="btn small" @click="doRoll(item.damage, item.name)">Rolar</button>
             </template>
-            <template #footer><button class="btn small" @click="hbType = 'ritual'">Do Compêndio/homebrew…</button></template>
+            <template #footer><button class="btn small" @click="openPicker('ritual')">Do Compêndio/homebrew…</button></template>
           </EntryList>
         </div>
 
@@ -318,7 +371,7 @@ function exportJson() {
           <EntryList v-model="s.inventory" :fields="itemFields" :editable="canEdit" add-label="+ Item"
             :new-item="() => ({ category: '0', space: 1, quantity: 1, defense: 0, equipped: false })"
             :summary="(i) => `cat. ${i.category} · ${i.space} esp.${i.quantity > 1 ? ' · x' + i.quantity : ''}${i.equipped ? ' · equipado' : ''}`">
-            <template #footer><button class="btn small" @click="hbType = 'item'">Do Compêndio/homebrew…</button></template>
+            <template #footer><button class="btn small" @click="openPicker('item')">Do Compêndio/homebrew…</button></template>
           </EntryList>
         </div>
 
@@ -375,6 +428,32 @@ function exportJson() {
       </section>
     </div>
 
+    <ModalBox v-if="levelUp && canEdit" :title="`NEX ${levelUp.from}% → ${levelUp.to}%`" @close="levelUp = null">
+      <div class="stack">
+        <p class="small">
+          Atualizado:
+          <span v-for="(d, k) in levelUp.gains" :key="k" class="tag">+{{ d }} {{ k.toUpperCase() }}</span>
+          <span v-if="levelUp.ritualDt" class="tag">+{{ levelUp.ritualDt }} DT de rituais</span>
+          <span v-if="levelUp.peTurn" class="tag">+{{ levelUp.peTurn }} {{ resKey.toUpperCase() }}/rodada</span>
+        </p>
+        <p v-if="!compendium.allowed.value" class="small muted">Com o Compêndio liberado para você, aqui aparecem também as habilidades que este NEX dá.</p>
+        <div v-for="st in levelSteps" :key="st.nex" class="lvl">
+          <div><strong>NEX {{ st.nex }}%</strong> <span v-if="st.text">— {{ st.text }}</span></div>
+          <div v-for="t in st.trail" :key="t.item.id" class="row between small">
+            <span>{{ t.item.name }}</span>
+            <span v-if="t.has" class="muted">já na ficha</span>
+            <button v-else class="btn small primary" @click="addTrail(t.item); t.has = true">Adicionar</button>
+          </div>
+          <p v-if="/trilha/i.test(st.text) && !st.trail.length && compendium.allowed.value" class="small muted">Escolha a trilha no campo "Trilha" para eu achar a habilidade.</p>
+          <div class="row small" style="gap:.3rem">
+            <button v-if="st.classPower" class="btn small" @click="openPicker('ability', 'Poder de ' + cls.label)">Escolher poder de {{ cls.label.toLowerCase() }}</button>
+            <button v-if="st.ritual" class="btn small" @click="openPicker('ritual')">Escolher ritual</button>
+            <span v-if="st.reminders" class="muted">Ajuste na ficha: atributos ou treino de perícias.</span>
+          </div>
+        </div>
+      </div>
+    </ModalBox>
+
     <ModalBox v-if="hbType" title="Adicionar do Compêndio ou homebrew" @close="hbType = null">
       <input v-model="hbQ" placeholder="Buscar" aria-label="Buscar" style="margin-bottom:.6rem" />
       <p v-if="!hbOptions.length" class="muted">Nada encontrado. Crie em <router-link to="/homebrews">Homebrew</router-link>.</p>
@@ -398,8 +477,20 @@ function exportJson() {
 .name { font-size: 1.5rem; font-weight: 700; background: transparent; border-color: transparent; padding-left: 0; max-width: 480px; }
 .name:hover { border-color: var(--line); }
 fieldset { border: 0; padding: 0; margin: 0; min-width: 0; }
-.layout { display: grid; grid-template-columns: 330px minmax(0, 1fr); gap: 1rem; margin-top: 1rem; align-items: start; }
-.main, aside { min-width: 0; }
+.layout { display: grid; grid-template-columns: 300px minmax(380px, 430px) minmax(0, 1fr); grid-template-areas: 'aside skills main'; gap: 1rem; margin-top: 1rem; align-items: start; }
+.layout > aside { grid-area: aside; }
+.layout > .skills { grid-area: skills; }
+.layout > .main { grid-area: main; }
+.main, aside, .skills { min-width: 0; }
+.layout > .panel { margin-top: 0; }
+.skills h3 { margin-top: 0; }
+.sk th, .sk td { padding: .2rem .25rem; }
+.sk td:first-child { white-space: nowrap; }
+.sk select { width: 100%; min-width: 0; font-size: .85rem; }
+.sk input { width: 3.2rem; }
+.sk td:last-child { width: 1%; }
+.lvl { border-top: 1px solid var(--line); padding-top: .5rem; }
+.lvl > * + * { margin-top: .35rem; }
 .table-wrap { overflow-x: auto; }
 .attrs { display: flex; justify-content: space-between; gap: .3rem; }
 .attr { display: flex; flex-direction: column; align-items: center; gap: .15rem; }
@@ -408,14 +499,17 @@ fieldset { border: 0; padding: 0; margin: 0; min-width: 0; }
 .attr-in { width: 3.2rem; padding: .1rem .2rem; text-align: center; font-size: .85rem; }
 .derived { grid-template-columns: 1fr 1fr; gap: .3rem .8rem; }
 .derived div { display: flex; justify-content: space-between; border-bottom: 1px dashed var(--line); }
-tr.trained td:first-child { color: var(--accent); font-weight: 600; }
+tr.trained .sk-name { color: var(--accent); font-weight: 600; }
 td select, td input { padding: .15rem .3rem; }
 .x { background: none; border: 0; color: var(--muted); cursor: pointer; padding: 0 0 0 .2rem; }
 .dot { width: 10px; height: 10px; border-radius: 50%; display: inline-block; }
-.hb { padding: .4rem 0; border-bottom: 1px solid var(--line); }
-@media (max-width: 900px) {
-  .layout { grid-template-columns: minmax(0, 1fr); }
-  .table-wrap td:nth-child(2), .table-wrap th:nth-child(2) { display: none; }
+.hb { padding: .4rem 0; border-bottom: 1px solid var(--line); flex-wrap: nowrap; gap: .5rem; }
+.hb > div:first-child { min-width: 0; }
+@media (max-width: 1240px) {
+  .layout { grid-template-columns: 300px minmax(0, 1fr); grid-template-areas: 'aside skills' 'main main'; }
+}
+@media (max-width: 800px) {
+  .layout { grid-template-columns: minmax(0, 1fr); grid-template-areas: 'aside' 'skills' 'main'; }
   .head { flex-direction: column; }
 }
 </style>

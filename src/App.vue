@@ -39,7 +39,7 @@ async function logout() {
       </div>
     </div>
   </header>
-  <main :class="{ container: !bare }">
+  <main :class="{ container: !bare, wide: route.meta.wide }">
     <router-view :key="route.path" />
   </main>
   <footer v-if="!bare" class="foot container small muted">

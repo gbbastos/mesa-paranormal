@@ -96,3 +96,38 @@ describe('gravação parcial', () => {
     expect(diffPatch(a, b)).toEqual({ 'stats.pv': { current: 3 }, abilities: [1, 2] })
   })
 })
+
+describe('poderes automáticos', () => {
+  it('Calejado e Potencial Aprimorado acompanham o NEX; desligado não conta', async () => {
+    const { blankSheet, computeStats } = await import('../src/game/rules.js')
+    const s = blankSheet('u'); s.nex = 30
+    const base = computeStats(s)
+    s.abilities = [{ name: 'Calejado', auto: true }, { name: 'Potencial Aprimorado', auto: true }, { name: 'NEX 65% - Rituais Eficientes', auto: false }]
+    let c = computeStats(s)
+    expect(c.pv - base.pv).toBe(6)
+    expect(c.pe - base.pe).toBe(6)
+    expect(c.ritualDt).toBe(base.ritualDt)
+    s.nex = 35
+    c = computeStats(s)
+    expect(c.pv - computeStats({ ...s, abilities: [] }).pv).toBe(7)
+  })
+  it('Gatuno soma em Atletismo e Crime; Mobilidade Acrobática na Defesa e deslocamento', async () => {
+    const { blankSheet, computeStats, skillBonus } = await import('../src/game/rules.js')
+    const s = blankSheet('u')
+    s.abilities = [{ name: 'NEX 40% - Gatuno', auto: true }, { name: 'Mobilidade Acrobática', auto: true }]
+    expect(skillBonus(s, 'atletismo')).toBe(5)
+    expect(skillBonus(s, 'crime')).toBe(5)
+    expect(skillBonus(s, 'luta')).toBe(0)
+    const c = computeStats(s)
+    expect(c.defense).toBe(10 + 1 + 2)
+    expect(c.movement).toBe(12)
+  })
+  it('import do site antigo marca o automático e mantém o máximo de antes', async () => {
+    const { convertCharacter } = await import('../src/lib/importCris.js')
+    const { computeStats } = await import('../src/game/rules.js')
+    const s = convertCharacter({ name: 'X', statsClass: 'Combatente', nex: '30%', attributes: { dex: 1, str: 1, int: 1, pre: 1, con: 2 }, maxPv: 70,
+      powers: [{ name: 'Calejado', hasAutomation: true, isAutomationOn: true, automationId: 'calejado' }] }, 'u')
+    expect(s.abilities[0].auto).toBe(true)
+    expect(computeStats(s).pv).toBe(70)
+  })
+})

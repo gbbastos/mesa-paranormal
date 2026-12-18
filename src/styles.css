@@ -61,6 +61,7 @@ label.inline { display: inline-flex; align-items: center; gap: .4rem; color: var
 .btn.icon { padding: .25rem .5rem; }
 
 .container { max-width: 1200px; margin: 0 auto; padding: 1.2rem; }
+.container.wide { max-width: 1600px; }
 .panel { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 1rem; }
 .panel + .panel { margin-top: 1rem; }
 .panel h2, .panel h3 { display: flex; align-items: center; gap: .5rem; }
