@@ -29,6 +29,12 @@ function damageFormula(damage) {
   return ''
 }
 
+function dmgTypes(damage) {
+  if (!Array.isArray(damage)) return ''
+  const t = [...new Set(damage.map((d) => d.damageType).filter(Boolean))]
+  return t.length ? `dano de ${t.map((x) => x.toLowerCase()).join('/')}` : ''
+}
+
 function mapAttack(a) {
   const dmg = Array.isArray(a.damage) ? a.damage : []
   return {
@@ -108,6 +114,10 @@ export function convertCharacter(c, uidOwner) {
   return s
 }
 
+const LABELS = { balistico: 'Balístico', 'balístico': 'Balístico', perfuracao: 'Perfuração', 'perfuração': 'Perfuração', quimico: 'Químico', 'químico': 'Químico', eletricidade: 'Eletricidade', mental: 'Mental' }
+const cap = (s) => { const t = String(s || '').trim(); return LABELS[t.toLowerCase()] || (t ? t[0].toUpperCase() + t.slice(1) : '') }
+const capList = (l) => (Array.isArray(l) ? l : []).map(cap).filter(Boolean).join(', ')
+
 export function convertCreature(c) {
   const sk = c.skills || {}
   const skillText = Object.entries(sk).map(([k, v]) => `${{ perception: 'Percepção', initiative: 'Iniciativa', fortitude: 'Fortitude', reflex: 'Reflexos', will: 'Vontade' }[k] || k} ${v.rollNumber || 1}d20+${v.rollBonus || 0}`).join(', ')
@@ -118,27 +128,34 @@ export function convertCreature(c) {
       for (const at of a.attacks) {
         actions.push({
           id: uid(), name: `${a.name}: ${at.name}`, test: `${at.rollNumber || 1}d20kh1+${at.rollBonus || 0}`,
-          damage: damageFormula(at.damage), description: [at.numberOfAttacks > 1 ? `${at.numberOfAttacks} ataques` : '', at.range, stripHtml(a.description)].filter(Boolean).join(' · '),
+          damage: damageFormula(at.damage), description: [a.type ? `Ação ${a.type}` : '', at.numberOfAttacks > 1 ? `${at.numberOfAttacks} ataques` : '', at.range, dmgTypes(at.damage), stripHtml(a.description)].filter(Boolean).join(' · '),
         })
       }
-    } else actions.push({ id: uid(), name: a.name, test: '', damage: '', description: stripHtml(a.description) })
+    } else actions.push({ id: uid(), name: a.name, test: '', damage: '', description: [a.type ? `Ação ${a.type}` : '', stripHtml(a.description)].filter(Boolean).join(' · ') })
   }
   for (const at of c.attacks || []) {
     actions.push({ id: uid(), name: at.name, test: `${at.rollNumber || 1}d20kh1+${at.rollBonus || 0}`, damage: damageFormula(at.damage), description: at.range || '' })
   }
   const pp = c.presencaPerturbadora || {}
-  const res = c.resistencias && typeof c.resistencias === 'object' ? Object.entries(c.resistencias).map(([k, v]) => `${k} ${v}`).join(', ') : ''
+  const res = c.resistencias && typeof c.resistencias === 'object' ? Object.entries(c.resistencias).map(([k, v]) => `${cap(k)} ${v}`).join(', ') : ''
+  const ppDano = pp.dice || pp.dano || pp.damage || ''
+  const abilities = [
+    c.perceptionType ? `Sentidos: ${c.perceptionType}` : '',
+    typeof c.enigmaDoMedo === 'string' && c.enigmaDoMedo ? `Enigma do Medo: ${stripHtml(c.enigmaDoMedo)}` : '',
+    ...(c.powers || []).map((p) => `${p.name}: ${stripHtml(p.description)}`),
+  ].filter(Boolean)
   return {
     name: c.name || 'Ameaça',
     data: {
-      element: c.element || c.type || '', vd: n(c.vd), kind: c.creatureType || '', size: c.creatureSize || '',
+      element: cap(c.element || c.type || ''), vd: n(c.vd), kind: c.creatureType || '', size: c.creatureSize || '',
       pv: n(c.pvMax ?? c.pv), defense: n(c.defense, 10), initiative: n(sk.initiative?.rollBonus),
       perception: sk.perception ? n(sk.perception.rollBonus) : null,
       movement: [c.movement ? `${c.movement}m` : '', ...(c.altMovements || []).map((m) => `${m.title} ${m.value}m`)].filter(Boolean).join(', '),
-      presence: pp.dt ? `DT ${pp.dt}, ${pp.dano || pp.damage || ''} ${pp.nex ? `(NEX ${pp.nex} imune)` : ''}`.trim() : '',
-      resistances: res, vulnerabilities: (c.vulnerabilidades || []).join(', '), immunities: (c.imunidades || []).join(', '),
+      presence: pp.dt ? [`DT ${pp.dt}`, ppDano ? `${ppDano} de dano mental` : '', pp.nex ? `NEX ${pp.nex}% imune` : ''].filter(Boolean).join(', ') : '',
+      resistances: res, vulnerabilities: capList(c.vulnerabilidades),
+      immunities: [capList(c.imunidades), typeof c.imunidadesAditional === 'string' ? c.imunidadesAditional : ''].filter(Boolean).join(', '),
       skills: [skillText, extra].filter(Boolean).join(', '),
-      abilities: (c.powers || []).map((p) => `${p.name}: ${stripHtml(p.description)}`).join('\n\n'),
+      abilities: abilities.join('\n\n'),
       description: stripHtml(c.description), imageUrl: c.sheetPictureURL || c.fullPictureURL || '',
       attributes: mapAttributes(c.attributes), actions,
     },

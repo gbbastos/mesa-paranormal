@@ -10,6 +10,7 @@ import { rollAndLog } from '../lib/log.js'
 import ModalBox from '../components/ModalBox.vue'
 import CreatureCard from '../components/CreatureCard.vue'
 import { toast, toastError } from '../composables/useToast.js'
+import { useCompendium } from '../composables/useCompendium.js'
 
 const route = useRoute()
 const { user } = useAuth()
@@ -22,7 +23,8 @@ const chars = useList(() => (camp.value ? { col: 'characters', where: [['campaig
 const sheetById = computed(() => Object.fromEntries(chars.data.value.map((c) => { const s = normalizeSheet(c); return [c.id, { ...s, id: c.id, calc: computeStats(s) }] })))
 const creatures = useList(() => ({ col: 'homebrew', where: [['type', '==', 'creature'], ['public', '==', true]] }))
 const myCreatures = useList(() => ({ col: 'homebrew', where: [['type', '==', 'creature'], ['uid', '==', user.value.uid]] }))
-const allCreatures = computed(() => { const m = new Map(); [...myCreatures.data.value, ...creatures.data.value].forEach((c) => m.set(c.id, c)); return [...m.values()].sort((a, b) => a.name.localeCompare(b.name)) })
+const compendium = useCompendium()
+const allCreatures = computed(() => { const m = new Map(); [...myCreatures.data.value, ...creatures.data.value, ...compendium.byType('creature')].forEach((c) => m.set(c.id, c)); return [...m.values()].sort((a, b) => a.name.localeCompare(b.name)) })
 
 const list = computed(() => (combat.value?.combatants || []).filter((c) => isGm.value || !c.hidden))
 const order = computed(() => [...(combat.value?.combatants || [])].sort((a, b) => (b.initiative ?? -99) - (a.initiative ?? -99)))

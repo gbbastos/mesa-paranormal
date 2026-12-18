@@ -16,6 +16,7 @@ const routes = [
   { path: '/campanha/:id/mesa', name: 'vtt', component: () => import('./views/VirtualTable.vue'), meta: { bare: true } },
   { path: '/convite/:id/:code', name: 'join', component: () => import('./views/JoinCampaign.vue') },
   { path: '/ameacas', name: 'threats', component: () => import('./views/ThreatList.vue') },
+  { path: '/compendio', name: 'compendium', component: () => import('./views/CompendiumPage.vue') },
   { path: '/homebrews', name: 'homebrews', component: () => import('./views/HomebrewList.vue') },
   { path: '/homebrew/novo/:type', name: 'homebrew-new', component: () => import('./views/HomebrewEdit.vue') },
   { path: '/homebrew/:id', name: 'homebrew', component: () => import('./views/HomebrewEdit.vue') },

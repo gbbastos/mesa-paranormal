@@ -26,6 +26,7 @@ async function logout() {
         <router-link to="/agentes">Agentes</router-link>
         <router-link to="/campanhas">Campanhas</router-link>
         <router-link to="/ameacas">Ameaças</router-link>
+        <router-link to="/compendio">Compêndio</router-link>
         <router-link to="/homebrews">Homebrew</router-link>
         <router-link to="/importar">Importar</router-link>
       </nav>
@@ -41,6 +42,10 @@ async function logout() {
   <main :class="{ container: !bare }">
     <router-view :key="route.path" />
   </main>
+  <footer v-if="!bare" class="foot container small muted">
+    Este é um conteúdo não oficial, publicado sob a Licença da Comunidade de Ordem Paranormal.
+    Contém material gerado por inteligência artificial.
+  </footer>
   <ToastHost />
 </template>
 
@@ -51,5 +56,6 @@ async function logout() {
 .nav a.router-link-active { color: var(--text); border-bottom: 2px solid var(--accent); }
 .user { color: var(--text); gap: .4rem; }
 .user img { width: 28px; height: 28px; border-radius: 50%; }
+.foot { border-top: 1px solid var(--line); margin-top: 3rem; padding-top: 1rem; padding-bottom: 1.5rem; }
 @media (max-width: 760px) { .nav { order: 3; width: 100%; justify-content: space-between; } }
 </style>

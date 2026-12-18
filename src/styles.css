@@ -118,3 +118,4 @@ th { color: var(--muted); font-weight: 500; font-size: .85rem; }
   .container { padding: .7rem; }
   h1 { font-size: 1.35rem; }
 }
+.linkish { background: none; border: 0; color: var(--accent); cursor: pointer; padding: 0; font: inherit; }

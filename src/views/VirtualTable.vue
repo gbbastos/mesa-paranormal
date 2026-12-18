@@ -8,6 +8,7 @@ import { computeStats, normalizeSheet } from '../game/rules.js'
 import { uploadImage } from '../lib/image.js'
 import CampaignLog from '../components/CampaignLog.vue'
 import { toast, toastError } from '../composables/useToast.js'
+import { useCompendium } from '../composables/useCompendium.js'
 
 const route = useRoute()
 const { user } = useAuth()
@@ -28,7 +29,10 @@ const chars = useList(() => (isMember.value ? { col: 'characters', where: [['cam
 const charById = computed(() => Object.fromEntries(chars.data.value.map((c) => { const s = normalizeSheet(c); return [c.id, { ...s, calc: computeStats(s) }] })))
 const creatures = useList(() => (isGm.value ? { col: 'homebrew', where: [['type', '==', 'creature'], ['uid', '==', user.value.uid]] } : null))
 const pubCreatures = useList(() => (isGm.value ? { col: 'homebrew', where: [['type', '==', 'creature'], ['public', '==', true]] } : null))
-const allCreatures = computed(() => { const m = new Map(); [...creatures.data.value, ...pubCreatures.data.value].forEach((c) => m.set(c.id, c)); return [...m.values()] })
+const compendium = useCompendium()
+const creatureQ = ref('')
+const shownCreatures = computed(() => allCreatures.value.filter((c) => c.name.toLowerCase().includes(creatureQ.value.toLowerCase())).slice(0, 40))
+const allCreatures = computed(() => { const m = new Map(); [...creatures.data.value, ...pubCreatures.data.value, ...(isGm.value ? compendium.byType('creature') : [])].forEach((c) => m.set(c.id, c)); return [...m.values()] })
 
 const CELL = 60
 const METERS = 1.5
@@ -245,7 +249,8 @@ const tokenHp = (t) => {
           <div v-if="isGm" class="panel">
             <h3>Ameaças</h3>
             <p v-if="!allCreatures.length" class="small muted">Nenhuma no catálogo.</p>
-            <div class="row" style="gap:.3rem"><button v-for="c in allCreatures" :key="c.id" class="btn small" @click="addCreature(c)">+ {{ c.name }}</button></div>
+            <input v-else v-model="creatureQ" placeholder="Buscar ameaça" aria-label="Buscar ameaça" style="margin-bottom:.4rem" />
+            <div class="row" style="gap:.3rem"><button v-for="c in shownCreatures" :key="c.id" class="btn small" @click="addCreature(c)">+ {{ c.name }}</button></div>
           </div>
           <div class="panel stack">
             <h3 style="margin:0">Token livre</h3>

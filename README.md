@@ -1,12 +1,17 @@
 # Mesa Paranormal
 
-Ferramenta do grupo para jogar Ordem Paranormal online: fichas de agentes, campanhas com convite,
+Ferramenta do grupo para jogar RPG de investigação paranormal online: fichas de agentes, campanhas com convite,
 rolagens e log em tempo real, escudo do mestre, combates, mesa virtual, catálogo de ameaças,
-homebrew, overlays para live (OBS) e importação dos dados do site antigo.
+compêndio do livro para o grupo, homebrew, overlays para live (OBS) e importação dos dados do site antigo.
 
-> Projeto de fãs, sem ligação oficial com a Jambô ou com Ordem Paranormal. O app traz só as
-> regras e números que a ficha precisa para calcular; textos de rituais, itens e criaturas dos
-> livros não vêm incluídos. Cadastre-os no Homebrew ou importe do backup do site antigo.
+> Este é um conteúdo não oficial, publicado sob a Licença da Comunidade de Ordem Paranormal.
+> Contém material gerado por inteligência artificial.
+>
+> O código do site não traz textos dos livros. O **Compêndio** (rituais, ameaças, poderes, itens,
+> origens, classes e perícias) é importado por um script para o banco de dados do seu projeto e só
+> um grupo fechado de até 10 pessoas consegue ler, como permite a licença para uso caseiro.
+> Conteúdo de parceiros do site antigo (Toca dos Monstros, Culto da Criação, Marcas Fragmentadas,
+> Arquivos Confidenciais e armas de criadores) não é importado.
 
 ## Antes de tudo: salve seus dados do site antigo
 
@@ -42,6 +47,15 @@ os dados ficam só no seu navegador (bom para ver como é, não para jogar em gr
    O script cria o app Web e o banco de dados (se faltarem), baixa a configuração, gera o site e
    publica junto com as regras de segurança. No fim ele mostra o endereço do site.
    Para publicar uma atualização depois: `cd mesa-paranormal && git pull && bash scripts/publicar.sh`.
+4. Entre no site uma vez com a sua conta Google. Depois, no Cloud Shell, traga o Compêndio:
+   ```bash
+   bash scripts/importar-compendio.sh
+   ```
+   O script baixa o conteúdo oficial do livro do site antigo, guarda uma cópia em
+   `~/compendio-cris.json` (fora do repositório; não publique esse arquivo) e envia para o seu banco.
+   Você fica como administrador do grupo; na página **Compêndio** do site, botão **Grupo**, adicione
+   até 9 amigos (cada um precisa ter entrado no site uma vez). Se o site antigo já tiver saído do ar,
+   use a cópia: `bash scripts/importar-compendio.sh --arquivo ~/compendio-cris.json`.
 
 ### Jeito manual
 
@@ -84,7 +98,8 @@ Para atualizar o site depois de uma mudança no código, rode `npm run deploy` d
 | Escudo do mestre | PV/PE/SAN de todos editáveis, condições, teste em grupo (secreto ou público), rolagem secreta, anotações privadas, tabela de DTs |
 | Combate | Monta o encontro com agentes e ameaças do catálogo, iniciativa automática, turnos e rodadas, dano/cura, condições, ameaças ocultas até o mestre revelar |
 | Mesa virtual | Cenas com imagem de fundo e grade, tokens dos agentes/ameaças/livres, arrastar ou mover com as setas, distância em metros, zoom, cena ativa escolhida pelo mestre |
-| Ameaças | Catálogo do grupo com filtro por elemento e VD; ações roláveis |
+| Ameaças | Catálogo do grupo (Compêndio + homebrew) com filtro por elemento e VD; ações roláveis |
+| Compêndio | Rituais, ameaças, habilidades/poderes (de classe, trilha, origem e paranormais), itens e armas, origens, classes e perícias, com busca e filtros; adiciona à ficha (arma vira ataque) e as ameaças aparecem no combate e na mesa virtual; só o grupo fechado (até 10 pessoas) vê |
 | Homebrew | Rituais, itens, habilidades e ameaças; públicos ou privados; copiar de outra pessoa; inserir direto na ficha |
 | Live (OBS) | `/agente/ID/live` (cartão) e `/agente/ID/live/pv`, `/pe`, `/san`, `/pd` (barras), fundo transparente, atualiza ao vivo |
 | Importar | Backup do site antigo: fichas (mantendo os valores máximos e atuais), homebrews e campanhas em que você era mestre |
@@ -114,4 +129,11 @@ npm test             # regras do jogo, dados, importação
 npm run test:rules   # regras de segurança no emulador do Firebase (precisa de Java)
 npm run emulators    # emuladores locais (login e banco)
 npm run dev:emu      # app ligado aos emuladores; o login pede só um nome
+```
+
+Para testar o Compêndio nos emuladores (depois de entrar no app com o nome "Gabriel"):
+
+```bash
+FIRESTORE_EMULATOR_HOST=127.0.0.1:8080 FIREBASE_AUTH_EMULATOR_HOST=127.0.0.1:9099 \
+  ADMIN_EMAIL=emu-gabriel@example.com node scripts/compendio/importar.mjs --projeto demo-mesa
 ```

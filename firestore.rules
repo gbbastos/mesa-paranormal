@@ -103,5 +103,29 @@ service cloud.firestore {
       allow update: if signedIn() && resource.data.uid == me() && request.resource.data.uid == me();
       allow delete: if signedIn() && resource.data.uid == me();
     }
+
+    // Grupo fechado (até 10 pessoas) que pode ver o Compêndio com o conteúdo do livro.
+    // O documento é criado pelo script de importação, que define o administrador.
+    function group() { return get(/databases/$(db)/documents/config/group).data; }
+    function inGroup() {
+      return signedIn() && exists(/databases/$(db)/documents/config/group)
+        && (me() in group().members || me() in group().admins);
+    }
+
+    match /config/group {
+      allow get: if signedIn();
+      // O administrador escolhe quem entra; nunca mais de 10 pessoas, e ele continua no grupo.
+      allow update: if signedIn() && me() in resource.data.admins
+        && request.resource.data.admins == resource.data.admins
+        && request.resource.data.members is list
+        && request.resource.data.members.size() <= 10
+        && me() in request.resource.data.members
+        && changed().hasOnly(['members']);
+    }
+
+    // Só o grupo lê; ninguém escreve pelo site (o conteúdo vem do script de importação).
+    match /compendium/{id} {
+      allow read: if inGroup();
+    }
   }
 }

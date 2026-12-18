@@ -130,3 +130,35 @@ describe('imagens', () => {
     await assertFails(addDoc(collection(db('ana'), 'images'), { uid: 'ana', data: 'data:image/webp;base64,' + 'A'.repeat(820000) }))
   })
 })
+
+describe('compêndio do grupo', () => {
+  const setup = () => env.withSecurityRulesDisabled(async (ctx) => {
+    const d = ctx.firestore()
+    await setDoc(doc(d, 'config/group'), { admins: ['gm'], members: ['gm', 'ana'] })
+    await setDoc(doc(d, 'compendium/ritual-1'), { type: 'ritual', json: '[]' })
+  })
+  it('só o grupo lê o compêndio; ninguém escreve pelo site', async () => {
+    await setup()
+    await assertSucceeds(getDocs(collection(db('ana'), 'compendium')))
+    await assertSucceeds(getDoc(doc(db('gm'), 'compendium/ritual-1')))
+    await assertFails(getDocs(collection(db('bob'), 'compendium')))
+    await assertFails(getDoc(doc(db(null), 'compendium/ritual-1')))
+    await assertFails(setDoc(doc(db('gm'), 'compendium/ritual-2'), { type: 'ritual', json: '[]' }))
+  })
+  it('sem grupo configurado ninguém lê', async () => {
+    await env.withSecurityRulesDisabled((ctx) => setDoc(doc(ctx.firestore(), 'compendium/ritual-1'), { type: 'ritual', json: '[]' }))
+    await assertFails(getDoc(doc(db('gm'), 'compendium/ritual-1')))
+  })
+  it('administrador gerencia até 10 pessoas; os outros não mexem', async () => {
+    await setup()
+    await assertSucceeds(getDoc(doc(db('bob'), 'config/group')))
+    await assertFails(updateDoc(doc(db('ana'), 'config/group'), { members: arrayUnion('bob') }))
+    await assertFails(updateDoc(doc(db('bob'), 'config/group'), { members: arrayUnion('bob') }))
+    await assertFails(updateDoc(doc(db('ana'), 'config/group'), { admins: ['ana'] }))
+    await assertSucceeds(updateDoc(doc(db('gm'), 'config/group'), { members: arrayUnion('bob') }))
+    await assertFails(updateDoc(doc(db('gm'), 'config/group'), { members: ['gm', ...Array.from({ length: 10 }, (_, i) => `p${i}`)] }))
+    await assertFails(updateDoc(doc(db('gm'), 'config/group'), { members: ['ana'] }))
+    await assertFails(updateDoc(doc(db('gm'), 'config/group'), { admins: ['gm', 'ana'] }))
+    await assertFails(setDoc(doc(db('bob'), 'config/other'), { admins: ['bob'] }))
+  })
+})

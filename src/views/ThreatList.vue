@@ -5,15 +5,17 @@ import { useList } from '../composables/useLive.js'
 import { ELEMENTS, ELEMENT_COLORS } from '../game/rules.js'
 import CreatureCard from '../components/CreatureCard.vue'
 import ModalBox from '../components/ModalBox.vue'
+import { useCompendium } from '../composables/useCompendium.js'
 
 const { user } = useAuth()
 const pub = useList(() => ({ col: 'homebrew', where: [['type', '==', 'creature'], ['public', '==', true]] }))
 const mine = useList(() => ({ col: 'homebrew', where: [['type', '==', 'creature'], ['uid', '==', user.value.uid]] }))
+const compendium = useCompendium()
 const q = ref('')
 const element = ref('')
 const maxVd = ref('')
 const all = computed(() => {
-  const m = new Map(); [...mine.data.value, ...pub.data.value].forEach((c) => m.set(c.id, c))
+  const m = new Map(); [...mine.data.value, ...pub.data.value, ...compendium.byType('creature')].forEach((c) => m.set(c.id, c))
   return [...m.values()]
     .filter((c) => c.name.toLowerCase().includes(q.value.toLowerCase()))
     .filter((c) => !element.value || c.data?.element === element.value)
@@ -28,7 +30,7 @@ const open = ref(null)
     <h1>Ameaças</h1>
     <router-link class="btn primary" to="/homebrew/novo/creature">+ Nova ameaça</router-link>
   </div>
-  <p class="muted small">Catálogo do grupo: as suas ameaças e as que outras pessoas marcaram como públicas. Para trazer as do site antigo, use <router-link to="/importar">Importar</router-link>.</p>
+  <p class="muted small">Catálogo do grupo: as do Compêndio (livro), as suas e as que outras pessoas marcaram como públicas. Para trazer as do site antigo, use <router-link to="/importar">Importar</router-link>.</p>
   <div class="row" style="margin-bottom:1rem">
     <input v-model="q" placeholder="Buscar" style="width:220px" aria-label="Buscar ameaça" />
     <select v-model="element" style="width:auto" aria-label="Elemento"><option value="">Todos os elementos</option><option v-for="e in ELEMENTS" :key="e">{{ e }}</option></select>
@@ -47,6 +49,6 @@ const open = ref(null)
   </div>
   <ModalBox v-if="open" :title="open.name" @close="open = null">
     <CreatureCard :creature="open" />
-    <div class="row end" style="margin-top:1rem"><router-link class="btn" :to="`/homebrew/${open.id}`">{{ open.uid === user.uid ? 'Editar' : 'Ver / copiar' }}</router-link></div>
+    <div v-if="!open.compendium" class="row end" style="margin-top:1rem"><router-link class="btn" :to="`/homebrew/${open.id}`">{{ open.uid === user.uid ? 'Editar' : 'Ver / copiar' }}</router-link></div>
   </ModalBox>
 </template>

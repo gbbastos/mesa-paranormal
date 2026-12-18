@@ -27,7 +27,8 @@ const campaigns = useList(() => (user.value ? { col: 'campaigns', where: [['memb
   <div v-if="!ready" class="muted">Carregando…</div>
   <section v-else-if="!user" class="hero">
     <h1>Mesa Paranormal</h1>
-    <p class="muted">Fichas de agentes, campanhas, rolagens em tempo real, escudo do mestre, combates, mesa virtual e homebrew para jogar Ordem Paranormal com o seu grupo.</p>
+    <p class="muted">Fichas de agentes, campanhas, rolagens em tempo real, escudo do mestre, combates, mesa virtual e homebrew para o seu grupo jogar RPG de investigação paranormal.</p>
+    <p class="small muted">Este é um conteúdo não oficial, publicado sob a Licença da Comunidade de Ordem Paranormal.</p>
     <div class="panel login">
       <template v-if="backend.mode === 'local' || usingEmulators">
         <label for="nm">Seu nome ({{ usingEmulators ? 'emulador' : 'modo demonstração' }})</label>

@@ -1,5 +1,5 @@
 <script setup>
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { useAuth } from '../composables/useAuth.js'
 import { useEditableDoc } from '../composables/useSheet.js'
@@ -16,6 +16,8 @@ import EntryList from '../components/EntryList.vue'
 import ImagePicker from '../components/ImagePicker.vue'
 import CampaignLog from '../components/CampaignLog.vue'
 import ModalBox from '../components/ModalBox.vue'
+import { useCompendium } from '../composables/useCompendium.js'
+import { SHEET_TARGET, toSheetEntry, weaponAttack, isWeapon } from '../lib/compendium.js'
 
 const route = useRoute()
 const { user } = useAuth()
@@ -97,18 +99,25 @@ function toggleCondition(cond) {
   s.value.conditions = list.includes(cond) ? list.filter((x) => x !== cond) : [...list, cond]
 }
 
-// --- Homebrew para inserir na ficha
+// --- Homebrew e Compêndio para inserir na ficha
 const hbType = ref(null)
+const hbQ = ref('')
+const compendium = useCompendium()
 const hbMine = useList(() => (hbType.value ? { col: 'homebrew', where: [['uid', '==', user.value.uid], ['type', '==', hbType.value]] } : null))
 const hbPublic = useList(() => (hbType.value ? { col: 'homebrew', where: [['public', '==', true], ['type', '==', hbType.value]] } : null))
 const hbOptions = computed(() => {
-  const m = new Map(); [...hbMine.data.value, ...hbPublic.data.value].forEach((h) => m.set(h.id, h)); return [...m.values()]
+  const m = new Map(); [...hbMine.data.value, ...hbPublic.data.value].forEach((h) => m.set(h.id, h))
+  const term = hbQ.value.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
+  const fold = (x) => String(x || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
+  return [...m.values(), ...(hbType.value ? compendium.byType(hbType.value) : [])]
+    .filter((h) => !term || fold(h.name).includes(term) || fold(h.data?.source).includes(term))
+    .sort((a, b) => a.name.localeCompare(b.name))
 })
-function insertHomebrew(h) {
-  const target = { ritual: 'rituals', item: 'inventory', ability: 'abilities' }[h.type]
-  s.value[target] = [...(s.value[target] || []), { id: uid(), ...h.data, name: h.name, source: h.data?.source || 'Homebrew' }]
+watch(hbType, () => { hbQ.value = '' })
+function insertHomebrew(h, asAttack = false) {
+  const target = asAttack ? 'attacks' : SHEET_TARGET[h.type]
+  s.value[target] = [...(s.value[target] || []), asAttack ? weaponAttack(h) : toSheetEntry(h)]
   toast(`"${h.name}" adicionado à ficha.`)
-  hbType.value = null
 }
 
 // --- Campos das listas
@@ -286,7 +295,7 @@ function exportJson() {
           <EntryList v-model="s.abilities" :fields="abilityFields" :editable="canEdit" add-label="+ Habilidade/poder"
             :summary="(a) => [a.source, a.cost ? `${a.cost} ${resKey.toUpperCase()}` : ''].filter(Boolean).join(' · ')">
             <template #actions="{ item }"><button v-if="item.cost && canEdit" class="btn small" @click="spend(item.cost, item.name)">Usar</button></template>
-            <template #footer><button class="btn small" @click="hbType = 'ability'">Do homebrew…</button></template>
+            <template #footer><button class="btn small" @click="hbType = 'ability'">Do Compêndio/homebrew…</button></template>
           </EntryList>
         </div>
 
@@ -300,7 +309,7 @@ function exportJson() {
               <button v-if="canEdit" class="btn small" @click="spend(item.cost, item.name)">Conjurar</button>
               <button v-if="item.damage" class="btn small" @click="doRoll(item.damage, item.name)">Rolar</button>
             </template>
-            <template #footer><button class="btn small" @click="hbType = 'ritual'">Do homebrew…</button></template>
+            <template #footer><button class="btn small" @click="hbType = 'ritual'">Do Compêndio/homebrew…</button></template>
           </EntryList>
         </div>
 
@@ -309,7 +318,7 @@ function exportJson() {
           <EntryList v-model="s.inventory" :fields="itemFields" :editable="canEdit" add-label="+ Item"
             :new-item="() => ({ category: '0', space: 1, quantity: 1, defense: 0, equipped: false })"
             :summary="(i) => `cat. ${i.category} · ${i.space} esp.${i.quantity > 1 ? ' · x' + i.quantity : ''}${i.equipped ? ' · equipado' : ''}`">
-            <template #footer><button class="btn small" @click="hbType = 'item'">Do homebrew…</button></template>
+            <template #footer><button class="btn small" @click="hbType = 'item'">Do Compêndio/homebrew…</button></template>
           </EntryList>
         </div>
 
@@ -366,11 +375,18 @@ function exportJson() {
       </section>
     </div>
 
-    <ModalBox v-if="hbType" title="Adicionar do homebrew" @close="hbType = null">
-      <p v-if="!hbOptions.length" class="muted">Nenhum homebrew desse tipo. Crie em <router-link to="/homebrews">Homebrew</router-link>.</p>
-      <div v-for="h in hbOptions" :key="h.id" class="row between hb">
-        <div><strong>{{ h.name }}</strong> <span class="small muted">por {{ h.authorName }}</span></div>
-        <button class="btn small primary" @click="insertHomebrew(h)">Adicionar</button>
+    <ModalBox v-if="hbType" title="Adicionar do Compêndio ou homebrew" @close="hbType = null">
+      <input v-model="hbQ" placeholder="Buscar" aria-label="Buscar" style="margin-bottom:.6rem" />
+      <p v-if="!hbOptions.length" class="muted">Nada encontrado. Crie em <router-link to="/homebrews">Homebrew</router-link>.</p>
+      <div v-for="h in hbOptions.slice(0, 150)" :key="h.id" class="row between hb">
+        <div>
+          <strong>{{ h.name }}</strong>
+          <span class="small muted"> · {{ h.compendium ? (h.data?.source || h.data?.kind || 'Livro') : `por ${h.authorName}` }}</span>
+        </div>
+        <div class="row" style="gap:.3rem;flex-shrink:0">
+          <button v-if="isWeapon(h)" class="btn small" @click="insertHomebrew(h, true)">Ataque</button>
+          <button class="btn small primary" @click="insertHomebrew(h)">Adicionar</button>
+        </div>
       </div>
     </ModalBox>
   </div>

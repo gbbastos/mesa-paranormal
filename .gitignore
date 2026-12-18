@@ -6,3 +6,6 @@ dist
 *.log
 test-results
 *.local
+
+# Cópia do compêndio (conteúdo do livro): não vai para o repositório
+compendio*.json
